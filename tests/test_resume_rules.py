@@ -260,3 +260,53 @@ def test_immigration_language_is_still_caught(text):
 ])
 def test_commercial_sponsorship_is_not_immigration_language(text):
     assert not _SPONSOR.search(text), f"{text!r} is a business unit, not a visa"
+
+
+# ---- interests ----
+#
+# Added 16 Oct 2026, because the alum referring the owner into a bank said that
+# team reads one. It is the only section on the page that is pure rapport, which
+# makes it the easiest place to put something untrue into her voice, so it is
+# selected from a master pool exactly like skills rather than written free-hand.
+
+def test_interests_are_covered_by_the_text_rules():
+    """Interests reach the page like everything else, so the never-add list and
+    the dash rules have to see them. They were invisible to `check` until
+    `_all_text` learned about them."""
+    doc = _doc(interests=["Chess", "A dash — here"])
+    assert [f for f in check(doc) if f.rule == "no_em_dash" and f.slot == "interests"]
+
+    doc = _doc(interests=["Chess", "Spark"])
+    assert _hard(doc, "never_add")
+
+
+def test_a_document_without_interests_is_still_clean():
+    """The section is optional and absent by default: most applications have no
+    reason for it, and it costs a heading plus a line of page budget."""
+    assert not [f for f in check(_doc()) if f.severity == "hard"]
+    assert not [f for f in check(_doc(interests=[])) if f.severity == "hard"]
+
+
+def test_interests_must_come_from_the_master_pool():
+    """The whole point. A variant may select and reorder; inventing an interest
+    puts a claim about the owner on the page that she never made."""
+    from jobradar.resume.model import Master, _interests
+
+    master = Master(raw={"interests": ["Soccer", "Chess"]})
+    assert _interests(master, {"interests": ["Chess", "Soccer"]}) == ["Chess", "Soccer"]
+    assert _interests(master, {}) == []
+
+    with pytest.raises(Exception) as exc:
+        _interests(master, {"interests": ["Chess", "Competitive freediving"]})
+    assert "Competitive freediving" in str(exc.value)
+
+
+def test_interests_render_as_one_line_in_the_page():
+    from jobradar.resume import html as H
+
+    page = H.build(_doc(interests=["Soccer", "Chess"]))
+    assert 'data-slot="interests" data-max-lines="1"' in page
+    assert "Soccer, Chess" in page
+    assert "<h2>Interests</h2>" in page
+    # Absent entirely when unselected, rather than an empty heading.
+    assert "<h2>Interests</h2>" not in H.build(_doc())

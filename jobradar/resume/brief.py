@@ -151,8 +151,14 @@ def write(master: Master, job: dict, jd_text: str, jd_sha: str, slug: str) -> st
     a("projects:")
     for proj in master.raw["projects"]:
         a(f"  - {{id: {proj['id']}, bullet: {{from: {proj['bullet']['id']}, text: \"\"}}}}")
+    pool = master.raw.get("interests") or []
+    if pool:
+        a("interests: []   # optional, select from: " + ", ".join(pool))
     a("```")
     a("An empty `text` keeps the master wording. `from:` is mandatory.")
+    if pool:
+        a("`interests` is optional and costs a section heading plus one line; "
+          "leave it out unless the application has a reason for it.")
     a("")
     a("## 7. Full job description")
     a("")

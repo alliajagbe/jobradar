@@ -110,6 +110,9 @@ def default_document(master: Master) -> dict:
         "experience": master.raw["experience"],
         "projects": master.raw["projects"],
         "certifications": master.raw.get("certifications") or [],
+        # Omitted from the baseline on purpose: interests are a per-application
+        # judgment, so the untailored master does not assert them.
+        "interests": [],
     }
 
 
@@ -171,4 +174,25 @@ def resolve_variant(master: Master, variant: dict) -> dict:
             c for c in (master.raw.get("certifications") or [])
             if not variant.get("certifications") or c["id"] in variant["certifications"]
         ],
+        # Selected from the master pool like skills, and for the same reason: an
+        # interest is a claim about the owner, and a variant that could invent one
+        # would be the easiest place in this format to put something untrue
+        # into her voice.
+        "interests": _interests(master, variant),
     }
+
+
+def _interests(master: Master, variant: dict) -> list[str]:
+    chosen = variant.get("interests")
+    if not chosen:
+        return []
+    pool = set(master.raw.get("interests") or [])
+    extra = [i for i in chosen if i not in pool]
+    if extra:
+        raise ResumeError(
+            f"interests {extra} are not in the master pool. Interests may be "
+            f"selected and reordered, never invented: add them to "
+            f"`interests:` in master.yaml first, which is the file the owner "
+            f"confirms, and then select them here."
+        )
+    return list(chosen)

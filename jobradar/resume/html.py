@@ -191,5 +191,16 @@ def build(doc: dict, *, overrides: dict | None = None,
                 f'<span class="right">{_e(cert["dates"])}</span></div>')
         parts.append('</section>')
 
+    # Interests last, and only when a variant asks for them. One line: this is
+    # the rapport line a referral conversation opens with, not a section, and
+    # anything longer is page budget taken from the work.
+    interests = doc.get("interests") or []
+    if interests:
+        parts.append('<section><h2>Interests</h2>')
+        parts.append(
+            f'<div data-slot="interests" data-max-lines="1">'
+            f'{_e(", ".join(interests))}</div>')
+        parts.append('</section>')
+
     parts.append('</body></html>')
     return "\n".join(parts)

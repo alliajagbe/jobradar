@@ -78,6 +78,8 @@ def _all_text(doc: dict) -> list[tuple[str, str]]:
             out.append((b["id"], b["text"]))
     for proj in doc["projects"]:
         out.append((proj["bullet"]["id"], proj["bullet"]["text"]))
+    if doc.get("interests"):
+        out.append(("interests", ", ".join(doc["interests"])))
     return out
 
 
@@ -106,6 +108,10 @@ def check(doc: dict, metrics=None) -> list[Finding]:
             if slot.startswith("skl.") and m["lines"] > 1:
                 out.append(Finding("skill_row_one_line", "warn",
                                    f"renders {m['lines']} lines", slot))
+            if slot == "interests" and m["lines"] > 1:
+                out.append(Finding("interests_one_line", "warn",
+                                   f"renders {m['lines']} lines; interests are a "
+                                   f"rapport line, not a section", slot))
             if m["lines"] > 1 and m["last_frac"] < 0.30:
                 out.append(Finding("stub_line", "warn",
                                    f"last line is {m['last_frac']:.0%} of the measure; "
