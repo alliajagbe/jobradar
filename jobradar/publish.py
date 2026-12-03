@@ -13,9 +13,9 @@ three near-identical rows.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from . import config
+from . import config, taxonomy
 
 
 def group(jobs: list[dict]) -> list[dict]:
@@ -33,12 +33,12 @@ def group(jobs: list[dict]) -> list[dict]:
             {"source": m["source"], "url": m["url"], "company": m["company"]}
             for m in members[1:]
         ]
-        card = {k: primary[k] for k in (
+        card = {k: primary.get(k) for k in (
             "id", "dedupe_key", "company", "source", "url", "title", "locations",
             "location_primary", "is_remote", "is_us", "location_confidence",
             "posted_at", "snippet", "score", "explain", "matched_skills",
             "missing_skills", "min_years", "title_tier", "sponsorship",
-            "status", "drop_reason",
+            "status", "drop_reason", "field", "kind", "requirements",
         )}
         card["first_seen"] = min(m.get("first_seen", "") for m in members)
         card["last_seen"] = max(m.get("last_seen", "") for m in members)
@@ -61,6 +61,17 @@ _SLIM_AWAY = ("explain", "snippet", "matched_skills", "missing_skills",
               "min_years", "also_at", "location_confidence", "posted_at_source")
 
 
+def _write(path, cards) -> None:
+    path.write_text(json.dumps(cards, ensure_ascii=False, separators=(",", ":")),
+                    encoding="utf-8")
+
+
+def _recent(card: dict, cutoff: str) -> bool:
+    """Posted (or, with no posting date, first seen) on or after the cutoff."""
+    when = (card.get("posted_at") or card.get("first_seen") or "")[:10]
+    return not when or when >= cutoff
+
+
 def publish(jobs: list[dict], report=None) -> tuple[int, int]:
     """Write the page's data files. Returns (cards, open cards).
 
@@ -71,21 +82,31 @@ def publish(jobs: list[dict], report=None) -> tuple[int, int]:
     fetches only when somebody ticks the box.
     """
     config.DOCS_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    cards = group(jobs)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=config.PUBLISH_MAX_AGE_DAYS)
+              ).strftime("%Y-%m-%d")
+    cards = [c for c in group(jobs) if _recent(c, cutoff)]
     open_cards = [c for c in cards if c["status"] == "open"]
     other = [
         {k: v for k, v in c.items() if k not in _SLIM_AWAY}
         for c in cards if c["status"] != "open"
     ]
 
-    config.PUBLISH_JOBS_JSON.write_text(
-        json.dumps(open_cards, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    (config.DOCS_DATA_DIR / "filtered.json").write_text(
-        json.dumps(other, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
+    # Per field. A card from before fields existed has none and is an
+    # analytics card, because that is all the tool collected then.
+    by_field: dict[str, list[dict]] = {}
+    for card in open_cards:
+        by_field.setdefault(card.get("field") or config.LEGACY_FIELD, []).append(card)
+    config.PUBLISH_FIELDS_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in config.PUBLISH_FIELDS_DIR.glob("*.json"):
+        if stale.stem not in by_field:
+            stale.unlink()
+    for field_id, members in by_field.items():
+        _write(config.PUBLISH_FIELDS_DIR / f"{field_id}.json", members)
+
+    legacy = config.LEGACY_FIELD
+    _write(config.PUBLISH_JOBS_JSON, by_field.get(legacy, []))
+    _write(config.DOCS_DATA_DIR / "filtered.json",
+           [c for c in other if (c.get("field") or legacy) == legacy])
 
     # The sponsorship lookup the Outreach tab's search needs. It is the one
     # part of finding a contact that cannot run in a browser: the join wants
@@ -118,6 +139,11 @@ def publish(jobs: list[dict], report=None) -> tuple[int, int]:
         "actions_url": actions_url,
         "sources": sorted({c["source"] for c in cards}),
         "has_sponsorship_data": config.SPONSORS_CSV_GZ.exists(),
+        "max_age_days": config.PUBLISH_MAX_AGE_DAYS,
+        "fields": [
+            {"id": f.id, "label": f.label, "open": len(by_field.get(f.id, []))}
+            for f in taxonomy.fields()
+        ],
     }
     if report is not None:
         meta["run"] = {

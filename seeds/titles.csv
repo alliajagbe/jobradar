@@ -1,73 +1,256 @@
-term,tier
-data analyst,A
-business analyst,A
-business intelligence analyst,A
-bi analyst,A
-data scientist,A
-analytics engineer,A
-product analyst,A
-marketing analyst,A
-operations analyst,A
-business operations analyst,A
-insights analyst,A
-reporting analyst,A
-decision scientist,A
-business systems analyst,A
-analytics associate,A
-data analytics associate,A
-business intelligence developer,A
-business intelligence engineer,A
-quantitative analyst,A
-people analytics,A
-growth analyst,A
-data engineer,B
-research analyst,B
-strategy analyst,B
-revenue analyst,B
-pricing analyst,B
-risk analyst,B
-supply chain analyst,B
-logistics analyst,B
-financial analyst,B
-fp&a analyst,B
-analytics consultant,B
-associate consultant,B
-machine learning engineer,B
-statistician,B
-actuarial analyst,B
-new grad,C
-university graduate,C
-early career,C
-early talent,C
-campus hire,C
-rotational,C
-analyst program,C
-associate program,C
-graduate analyst,C
-graduate program,C
-security analyst,N
-soc analyst,N
-information security analyst,N
-cyber analyst,N
-qa analyst,N
-quality analyst,N
-quality assurance analyst,N
-test analyst,N
-clinical analyst,N
-lab analyst,N
-laboratory analyst,N
-chemical analyst,N
-clinical research analyst,N
-validation analyst,N
-network analyst,N
-systems administrator,N
-helpdesk analyst,N
-help desk,N
-service desk,N
-desktop support,N
-sales development,N
-account executive,N
-account manager,N
-customer success,N
-recruiter,N
-talent acquisition,N
+term,tier,field
+data analyst,A,data
+business analyst,A,data
+business intelligence analyst,A,data
+bi analyst,A,data
+data scientist,A,data
+analytics engineer,A,data
+product analyst,A,data
+marketing analyst,A,data
+operations analyst,A,data
+business operations analyst,A,data
+insights analyst,A,data
+reporting analyst,A,data
+decision scientist,A,data
+business systems analyst,A,data
+analytics associate,A,data
+data analytics associate,A,data
+business intelligence developer,A,data
+business intelligence engineer,A,data
+people analytics,A,data
+growth analyst,A,data
+data engineer,A,data
+statistician,A,data
+research analyst,B,data
+strategy analyst,B,data
+revenue analyst,B,data
+pricing analyst,B,data
+supply chain analyst,B,data
+logistics analyst,B,data
+analytics consultant,B,data
+associate consultant,B,data
+data associate,B,data
+data specialist,B,data
+machine learning engineer,A,ml
+ml engineer,A,ml
+ai engineer,A,ml
+ai/ml engineer,A,ml
+applied scientist,A,ml
+machine learning scientist,A,ml
+machine learning researcher,A,ml
+ai researcher,A,ml
+ai research engineer,A,ml
+computer vision engineer,A,ml
+nlp engineer,A,ml
+deep learning engineer,A,ml
+mlops engineer,A,ml
+llm engineer,A,ml
+research engineer,B,ml
+prompt engineer,B,ml
+quantitative analyst,A,quant
+quantitative researcher,A,quant
+quant researcher,A,quant
+quantitative developer,A,quant
+quant developer,A,quant
+quantitative trader,A,quant
+quant trader,A,quant
+actuarial analyst,A,quant
+actuarial associate,A,quant
+risk analyst,B,quant
+financial analyst,B,quant
+fp&a analyst,B,quant
+investment analyst,B,quant
+trading analyst,B,quant
+software engineer,A,software
+software developer,A,software
+software development engineer,A,software
+backend engineer,A,software
+back end engineer,A,software
+back-end engineer,A,software
+frontend engineer,A,software
+front end engineer,A,software
+front-end engineer,A,software
+full stack engineer,A,software
+full-stack engineer,A,software
+fullstack engineer,A,software
+full stack developer,A,software
+full-stack developer,A,software
+web developer,A,software
+mobile engineer,A,software
+ios engineer,A,software
+ios developer,A,software
+android engineer,A,software
+android developer,A,software
+application developer,A,software
+platform engineer,A,software
+site reliability engineer,A,software
+devops engineer,A,software
+cloud engineer,A,software
+infrastructure engineer,A,software
+software engineer in test,A,software
+sdet,A,software
+qa engineer,A,software
+game developer,A,software
+embedded software engineer,A,software
+programmer analyst,B,software
+programmer,B,software
+qa analyst,B,software
+qa automation,B,software
+quality assurance analyst,B,software
+quality assurance engineer,B,software
+quality analyst,B,software
+test analyst,B,software
+solutions engineer,B,software
+implementation engineer,B,software
+support engineer,B,software
+technical consultant,B,software
+release engineer,B,software
+build engineer,B,software
+developer advocate,B,software
+security analyst,A,security_it
+information security analyst,A,security_it
+cybersecurity analyst,A,security_it
+cyber security analyst,A,security_it
+cyber analyst,A,security_it
+cyber threat analyst,A,security_it
+threat analyst,A,security_it
+threat intelligence analyst,A,security_it
+soc analyst,A,security_it
+security operations analyst,A,security_it
+security operations center analyst,A,security_it
+security engineer,A,security_it
+cybersecurity engineer,A,security_it
+network engineer,A,security_it
+network analyst,A,security_it
+systems administrator,A,security_it
+system administrator,A,security_it
+database administrator,A,security_it
+it analyst,A,security_it
+it engineer,A,security_it
+it systems engineer,A,security_it
+it support engineer,A,security_it
+systems analyst,B,security_it
+network administrator,B,security_it
+penetration tester,B,security_it
+grc analyst,B,security_it
+iam analyst,B,security_it
+help desk,B,security_it
+helpdesk analyst,B,security_it
+service desk,B,security_it
+desktop support,B,security_it
+it support,B,security_it
+it specialist,B,security_it
+technical support specialist,B,security_it
+hardware engineer,A,hardware
+electrical engineer,A,hardware
+electronics engineer,A,hardware
+firmware engineer,A,hardware
+embedded engineer,A,hardware
+embedded systems engineer,A,hardware
+asic engineer,A,hardware
+fpga engineer,A,hardware
+rf engineer,A,hardware
+design verification engineer,A,hardware
+verification engineer,A,hardware
+silicon engineer,A,hardware
+power electronics engineer,A,hardware
+controls engineer,A,hardware
+test engineer,B,hardware
+validation engineer,B,hardware
+product engineer,B,hardware
+mechanical engineer,A,engineering
+civil engineer,A,engineering
+structural engineer,A,engineering
+industrial engineer,A,engineering
+manufacturing engineer,A,engineering
+aerospace engineer,A,engineering
+chemical engineer,A,engineering
+materials engineer,A,engineering
+environmental engineer,A,engineering
+biomedical engineer,A,engineering
+process engineer,A,engineering
+quality engineer,A,engineering
+reliability engineer,A,engineering
+robotics engineer,A,engineering
+mechatronics engineer,A,engineering
+automation engineer,A,engineering
+transportation engineer,A,engineering
+geotechnical engineer,A,engineering
+water resources engineer,A,engineering
+energy engineer,A,engineering
+nuclear engineer,A,engineering
+petroleum engineer,A,engineering
+design engineer,A,engineering
+project engineer,B,engineering
+systems engineer,B,engineering
+field engineer,B,engineering
+associate engineer,B,engineering
+junior engineer,B,engineering
+engineer in training,B,engineering
+research scientist,A,science
+associate scientist,A,science
+research associate,A,science
+chemist,A,science
+biologist,A,science
+microbiologist,A,science
+biochemist,A,science
+bioinformatician,A,science
+bioinformatics scientist,A,science
+bioinformatics analyst,A,science
+computational biologist,A,science
+physicist,A,science
+materials scientist,A,science
+environmental scientist,A,science
+geologist,A,science
+process development scientist,A,science
+postdoctoral,A,science
+postdoc,A,science
+research assistant,B,science
+research technician,B,science
+lab technician,B,science
+laboratory technician,B,science
+lab analyst,B,science
+laboratory analyst,B,science
+chemical analyst,B,science
+validation analyst,B,science
+quality control analyst,B,science
+qc analyst,B,science
+clinical research associate,B,science
+clinical research coordinator,B,science
+clinical research analyst,B,science
+associate product manager,A,product
+rotational product manager,A,product
+product designer,A,product
+ux designer,A,product
+ui designer,A,product
+ui/ux designer,A,product
+ux researcher,A,product
+user researcher,A,product
+interaction designer,A,product
+ux engineer,A,product
+technical writer,B,product
+new grad,C,
+university graduate,C,
+early career,C,
+early talent,C,
+campus hire,C,
+rotational,C,
+analyst program,C,
+associate program,C,
+graduate analyst,C,
+graduate program,C,
+entry level,C,
+entry-level,C,
+intern,C,
+internship,C,
+co-op,C,
+coop,C,
+summer analyst,C,
+summer associate,C,
+sales development,N,
+sales representative,N,
+account executive,N,
+account manager,N,
+customer success,N,
+recruiter,N,
+talent acquisition,N,

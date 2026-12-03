@@ -29,16 +29,6 @@ locations:
     - Seattle
   remote_ok: true
 
-# Search terms sent to Workday tenants, which need a query rather than serving a
-# whole board. Keep this short: each term is a separate paginated crawl.
-workday_search_terms:
-  - data analyst
-  - business analyst
-  - data scientist
-  - business intelligence
-  - analytics
-  - reporting analyst
-
 # Skills the profile can already claim. Used only to compute the "gaps to expect
 # in a screen" list: a posting's requirement that is NOT in here shows up as a
 # gap. Keep it honest; an inflated list hides the things worth revising before

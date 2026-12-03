@@ -151,6 +151,15 @@ class Signal:
     analyst_certified: int | None
     match_method: str
     match_score: int | None
+    # The wider audience's facts. field_certified is the count the strong tier
+    # is judged on: filings in the job's own field, not in analytics.
+    field_certified: int | None = None
+    entry_certified: int | None = None
+    withdrawn: int | None = None
+    denied: int | None = None
+    e3_certified: int | None = None
+    h1b1_certified: int | None = None
+    last_decision: str | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -159,7 +168,28 @@ class Signal:
             "positive_evidence": self.positive_evidence,
             "certified": self.certified, "analyst_certified": self.analyst_certified,
             "match_method": self.match_method, "match_score": self.match_score,
+            "field_certified": self.field_certified,
+            "entry_certified": self.entry_certified,
+            "withdrawn": self.withdrawn, "denied": self.denied,
+            "e3_certified": self.e3_certified, "h1b1_certified": self.h1b1_certified,
+            "last_decision": self.last_decision,
         }
+
+
+def field_certified(stats: EmployerStats | None, soc_codes) -> int | None:
+    """H-1B certified filings in a field's occupations.
+
+    A table written before SOC counts existed has no socs, and every employer
+    would read zero. Falling back to the analyst count keeps the old behaviour
+    for the data field until the table is rebuilt.
+    """
+    if stats is None:
+        return None
+    if not soc_codes:
+        return stats.analyst_certified
+    if not stats.socs:
+        return stats.analyst_certified if set(soc_codes) & config.ANALYST_SOC_CODES else 0
+    return stats.soc_certified(soc_codes)
 
 
 def resolve(
@@ -169,6 +199,8 @@ def resolve(
     match_method: str,
     match_score: int | None,
     is_us: bool,
+    field_socs=None,
+    field_label: str | None = None,
 ) -> Signal:
     """Combine what the posting says with what the employer has filed.
 
@@ -179,8 +211,22 @@ def resolve(
     An affirmative statement only counts for a US posting. The one real example
     found while building this was Affirm saying "We are able to offer visa
     sponsorship for this role" on a role based in Spain.
+
+    `field_socs` are the SOC codes of the job's field. Without them the strong
+    tier is judged on analyst filings, as it was when the tool was analytics
+    only.
     """
     verdict = text_verdict.verdict
+    in_field = field_certified(stats, field_socs)
+    facts = dict(
+        field_certified=in_field,
+        entry_certified=stats.entry_certified if stats else None,
+        withdrawn=stats.withdrawn if stats else None,
+        denied=stats.denied if stats else None,
+        e3_certified=stats.e3_certified if stats else None,
+        h1b1_certified=stats.h1b1_certified if stats else None,
+        last_decision=(stats.last_decision or None) if stats else None,
+    )
 
     if verdict in REFUSALS:
         detail = REFUSALS[verdict]
@@ -188,31 +234,31 @@ def resolve(
             detail = "the posting requires US citizenship or a green card"
         return Signal("explicit_no", detail, verdict, text_verdict.evidence,
                       text_verdict.positive_evidence, _c(stats), _a(stats),
-                      match_method, match_score)
+                      match_method, match_score, **facts)
 
     if verdict == "says_yes" and is_us:
         return Signal("says_yes", "the posting offers sponsorship", verdict,
                       text_verdict.evidence, None, _c(stats), _a(stats),
-                      match_method, match_score)
+                      match_method, match_score, **facts)
 
     if stats is None:
         return Signal("unknown", "no filing record found", verdict, None, None,
-                      None, None, match_method, match_score)
+                      None, None, match_method, match_score, **facts)
 
+    where = f"in {field_label.lower()}" if field_label else "in analyst roles"
     if (stats.certified >= config.SPONSOR_STRONG_CERTIFIED
-            and stats.analyst_certified >= config.SPONSOR_STRONG_ANALYST_SOC):
-        detail = (f"{stats.certified} certified filings, "
-                  f"{stats.analyst_certified} in analyst roles")
+            and (in_field or 0) >= config.SPONSOR_STRONG_FIELD_SOC):
+        detail = f"{stats.certified} certified filings, {in_field} {where}"
         return Signal("strong", detail, verdict, None, None, stats.certified,
-                      stats.analyst_certified, match_method, match_score)
+                      stats.analyst_certified, match_method, match_score, **facts)
 
     if stats.certified >= 1:
         detail = f"{stats.certified} certified filing" + ("s" if stats.certified != 1 else "")
         return Signal("some", detail, verdict, None, None, stats.certified,
-                      stats.analyst_certified, match_method, match_score)
+                      stats.analyst_certified, match_method, match_score, **facts)
 
     return Signal("never_filed", "no certified filings on record", verdict, None,
-                  None, 0, 0, match_method, match_score)
+                  None, 0, 0, match_method, match_score, **facts)
 
 
 def _c(stats: EmployerStats | None) -> int | None:

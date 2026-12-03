@@ -1,0 +1,10 @@
+id,label,soc_codes,words
+ml,Machine learning & AI,15-2051|15-1221|15-1252,machine learning|ml|ai|artificial intelligence|deep learning|computer vision|nlp
+quant,Quant & finance,13-2051|13-2099|15-2011|15-2031|15-2041,quant*|trading|actuar*|financ*|investment|risk
+security_it,"IT, networks & security",15-1212|15-1231|15-1232|15-1241|15-1242|15-1244|15-1299,security|cyber*|network*|it|infrastructure|systems administrat*
+hardware,"Electrical, computer & hardware",17-2061|17-2071|17-2072|17-3023,hardware|electrical|electronics|firmware|embedded|silicon|semiconductor*|asic|fpga
+software,Software engineering,15-1252|15-1251|15-1253|15-1254|15-1299,software|developer|programmer|swe|technology|technical|computer science
+data,Data & analytics,15-2051|15-2041|13-1111|15-1211|15-2031|13-1161|15-1243,analyst|analytics|analysis|data|business intelligence|bi|insights|reporting|statistic*
+science,Science & research,19-1029|19-1042|19-2031|19-2012|19-4021|19-4031|19-1021|19-2041|19-1022|19-2032,scien*|research*|lab|laborator*|chemi*|bio*|physic*|clinical
+product,Product & design,15-1255|15-1299|11-3021|27-1021,product|design|ux|user experience
+engineering,"Mechanical, civil & industrial",17-2141|17-2051|17-2112|17-2011|17-2041|17-2081|17-2131|17-2199|17-2031|17-2171|17-2111,engineer*|manufactur*|mechanical|civil|industrial|aerospace

@@ -546,6 +546,11 @@ function ageDays(card) {
 function matches(card) {
   if (card.status === "dropped" && !state.showdropped) return false;
   if (card.status === "closed" && !state.showclosed) return false;
+  // A requirement the reader may not meet (citizenship, clearance, no OPT, no
+  // sponsorship) is now a label from the server, not a drop. Until the page asks
+  // whether the reader needs sponsorship, these stay behind "Filtered out", as
+  // they were when the server dropped them. "No H-1B, OPT welcome" is shown.
+  if (!state.showdropped && hardRequirement(card)) return false;
   // An added link has no score until the local command fetches the posting, so
   // the score slider must not hide it. Filtering out the thing you just pasted
   // reads as the Add button being broken.
@@ -644,16 +649,24 @@ function cardNode(card, i) {
   return node;
 }
 
+function hardRequirement(card) {
+  return (card.requirements || []).some((r) => r !== "no_sponsor_opt_ok");
+}
+
 function sponsorChip(sp) {
   let text = SPONSOR_LABELS[sp.signal] || sp.signal;
+  // Filings in the job's own field; older cards only carry the analyst count.
+  const inField = sp.field_certified != null ? sp.field_certified : sp.analyst_certified;
+  const where = sp.field_certified != null ? "in this field" : "analyst";
   // Depth matters more than the tier once a company clearly sponsors at all.
-  if ((sp.signal === "strong" || sp.signal === "some") && sp.analyst_certified != null) {
-    text += " · " + sp.analyst_certified + " analyst";
+  if ((sp.signal === "strong" || sp.signal === "some") && inField != null) {
+    text += " · " + inField + " " + where;
   }
   const chip = el("span", "chip " + sp.signal, text);
   if (sp.certified != null) {
     chip.title = sp.certified.toLocaleString() + " certified H-1B filings, "
-      + sp.analyst_certified + " in analyst occupations"
+      + inField + (sp.field_certified != null ? " in this job's field" : " in analyst occupations")
+      + (sp.entry_certified ? ", " + sp.entry_certified + " at entry-level wages" : "")
       + (sp.match_method ? " (matched " + sp.match_method + ")" : "");
   }
   return chip;

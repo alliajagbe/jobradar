@@ -105,7 +105,7 @@ def run(
     if limit_boards:
         boards = boards[:limit_boards]
 
-    sources = build_sources(profile.get("workday_search_terms"))
+    sources = build_sources(config.workday_search_terms())
     report = RunReport(boards_total=len(boards))
     http.reset_circuits()
 
@@ -234,12 +234,12 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
         if hit:
             drop_reason = f"excluded:{hit.replace(' ', '-')}"
 
+    # What the posting requires is a LABEL, not a reason to drop it. A job
+    # needing citizenship or a clearance is a good job for a US citizen, and
+    # one refusing H-1B is fine for someone on OPT today. The page decides
+    # what to hide from the reader's own answer to "do you need sponsorship?".
     verdict = taxonomy.sponsorship_text_verdict(normalize.sentences(text))
-    # no_sponsor_opt_ok is kept: someone on OPT can take the job today.
-    if drop_reason is None and verdict.verdict in (
-        "says_no", "rejects_opt", "requires_citizenship", "requires_clearance"
-    ):
-        drop_reason = f"text:{verdict.pattern}"
+    requirements = [verdict.verdict] if verdict.verdict in sponsorship.REFUSALS else []
 
     min_years = taxonomy.min_years_required(text)
     if drop_reason is None and min_years is not None and min_years > max_years:
@@ -249,9 +249,12 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
     stats, method, mscore = _match_company(
         company, employers, matcher, company_match_cache
     )
+    field = taxonomy.field_by_id(match.field)
     signal = sponsorship.resolve(
         text_verdict=verdict, stats=stats, match_method=method,
         match_score=mscore, is_us=location.is_us,
+        field_socs=field.soc_codes if field else None,
+        field_label=field.label if field else None,
     )
 
     penalty, level = normalize.title_level_penalty(posting.title)
@@ -260,6 +263,7 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
         location=location, posted_at=posting.posted_at,
         sponsorship_signal=signal.signal, sponsorship_detail=signal.detail,
         level_penalty=penalty, level_label=level, profile_skills=profile_skills,
+        field=match.field,
     )
 
     title_dedupe = normalize.title_dedupe_norm(posting.title)
@@ -292,6 +296,9 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
         "missing_skills": scored.missing_skills,
         "min_years": scored.min_years,
         "title_tier": match.tier,
+        "field": match.field,
+        "kind": taxonomy.job_kind(title_n),
+        "requirements": requirements,
         "sponsorship": signal.as_dict(),
         "status": "dropped" if drop_reason else "open",
         "drop_reason": drop_reason,

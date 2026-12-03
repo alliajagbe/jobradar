@@ -30,6 +30,7 @@ CONTACTS_DIR = Path.home() / "Desktop" / "jobs"
 
 BOARDS_CSV = SEEDS_DIR / "boards.csv"
 TITLES_CSV = SEEDS_DIR / "titles.csv"
+FIELDS_CSV = SEEDS_DIR / "fields.csv"
 SKILLS_CSV = SEEDS_DIR / "skills.csv"
 ALIASES_CSV = SEEDS_DIR / "aliases.csv"
 PROFILE_YAML = PROFILE_DIR / "profile.yaml"
@@ -42,6 +43,15 @@ LCA_DIR = DATA_DIR / "lca"
 
 PUBLISH_JOBS_JSON = DOCS_DATA_DIR / "jobs.json"
 PUBLISH_META_JSON = DOCS_DATA_DIR / "meta.json"
+# One file per field, so a reader downloads only the fields they chose.
+PUBLISH_FIELDS_DIR = DOCS_DATA_DIR / "jobs"
+# An open posting older than this is left out of the page files (it stays in
+# data/jobs.jsonl). Early applications are the point; a month-old posting has
+# usually been seen by everyone, and keeping it multiplies the download.
+PUBLISH_MAX_AGE_DAYS = 30
+# What docs/data/jobs.json carries until the page asks the reader for fields:
+# the field the published page has always shown.
+LEGACY_FIELD = "data"
 
 # ---- HTTP ---- #
 
@@ -80,6 +90,30 @@ SNIPPET_CHARS = 400
 WORKDAY_STALE_DAYS = 21
 WORKDAY_MAX_PAGES = 10  # 20 results per page is Workday's hard cap; see sources/workday.py
 
+# Search terms sent to Workday tenants, which need a query rather than serving
+# a whole board. Each is a separate paginated crawl of every tenant, so keep the
+# list short and broad: the title gate does the fine sorting afterwards. Kept
+# per field so a field's terms can be read off at a glance.
+WORKDAY_SEARCH_TERMS = {
+    "data": ["data analyst", "business analyst", "data scientist", "analytics"],
+    "ml": ["machine learning"],
+    "quant": ["quantitative"],
+    "software": ["software engineer", "developer"],
+    "security_it": ["security analyst", "network engineer"],
+    "hardware": ["electrical engineer", "hardware engineer"],
+    "engineering": ["mechanical engineer", "manufacturing engineer"],
+    "science": ["scientist", "research associate"],
+    "product": ["associate product manager", "ux designer"],
+    "": ["new grad", "intern"],
+}
+
+
+def workday_search_terms() -> list[str]:
+    seen: list[str] = []
+    for terms in WORKDAY_SEARCH_TERMS.values():
+        seen += [t for t in terms if t not in seen]
+    return seen
+
 # ---- Scoring ---- #
 
 # Component ceilings. They sum to 100 before penalties.
@@ -103,6 +137,8 @@ SKILL_SATURATION = 18.0
 # staffing agency in the country reads as a strong sponsor.
 SPONSOR_STRONG_CERTIFIED = 25
 SPONSOR_STRONG_ANALYST_SOC = 3
+# The same threshold, judged on filings in the job's own field's occupations.
+SPONSOR_STRONG_FIELD_SOC = SPONSOR_STRONG_ANALYST_SOC
 
 # SOC codes that count as analyst work. Widen this and the top-sponsor list
 # fills with software engineers, so LCA-driven board discovery starts pointing

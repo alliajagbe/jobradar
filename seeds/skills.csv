@@ -1,55 +1,120 @@
-canonical,aliases,weight
-SQL,sql|t-sql|tsql|ansi sql,3
-Python,python,3
-Excel,excel|microsoft excel|ms excel,3
-Tableau,tableau,3
-Power BI,power bi|powerbi|pbi,3
-Looker,looker|looker studio,3
-Pandas,pandas,2
-NumPy,numpy,2
-scikit-learn,scikit-learn|sklearn|scikit learn,2
-PostgreSQL,postgresql|postgres,2
-MS SQL Server,sql server|ms sql|microsoft sql server,2
-Snowflake,snowflake,2
-dbt,dbt,2
-BigQuery,bigquery|big query,2
-Redshift,redshift,2
-Databricks,databricks,2
-Spark,spark|pyspark|apache spark,2
-A/B testing,a/b test|ab test|a-b test|split test|experimentation,2
-Regression,regression|linear regression|logistic regression,2
-Classification,classification,2
-Forecasting,forecasting|demand forecast,2
-Time series,time series|timeseries,2
-Causal inference,causal inference|causal analysis,2
-XGBoost,xgboost|gradient boosting,2
-Data visualization,data visualisation|data visualization|visualization,2
-Dashboards,dashboard|dashboards,2
-ETL,etl|elt|data pipeline|pipelines,2
-Statistics,statistics|statistical analysis|hypothesis testing,2
-Segmentation,segmentation|cohort analysis|clustering|k-means,2
-VBA,vba,1
-Power Query,power query,1
-Git,git|github|version control,1
-Airbyte,airbyte,1
-Airflow,airflow,1
-GCP,gcp|google cloud,1
-AWS,aws|amazon web services,1
-Azure,azure,1
-Vertex AI,vertex ai,1
-Jira,jira,1
-Agile,agile|scrum|sprint,1
-NLP,nlp|natural language processing,1
-Neural networks,neural network|deep learning,1
-Monte Carlo,monte carlo,1
-Linear programming,linear programming|milp|mixed integer,1
-Optimization,optimization|optimisation|optimizer,1
-LLM,llm|large language model|generative ai|genai,1
-Prompt engineering,prompt engineering,1
-Snowplow,snowplow,1
-Google Analytics,google analytics|ga4,1
-Salesforce,salesforce,1
-Alteryx,alteryx,1
-SAS,sas,1
-Stata,stata,1
-MATLAB,matlab,1
+canonical,aliases,weight,fields
+SQL,sql|t-sql|tsql|ansi sql,3,
+Python,python,3,
+Excel,excel|microsoft excel|ms excel,3,data|quant|engineering|science
+Tableau,tableau,3,data|product
+Power BI,power bi|powerbi|pbi,3,data|product
+Looker,looker|looker studio,3,data|product
+Pandas,pandas,2,data|ml|quant|science
+NumPy,numpy,2,data|ml|quant|science
+scikit-learn,scikit-learn|sklearn|scikit learn,2,data|ml|quant
+PostgreSQL,postgresql|postgres,2,
+MS SQL Server,sql server|ms sql|microsoft sql server,2,data|software|security_it
+Snowflake,snowflake,2,data|ml|software
+dbt,dbt,2,data
+BigQuery,bigquery|big query,2,data|ml|software
+Redshift,redshift,2,data|software
+Databricks,databricks,2,data|ml|software
+Spark,spark|pyspark|apache spark,2,data|ml|software
+A/B testing,a/b test|ab test|a-b test|split test|experimentation,2,data|product|ml
+Regression,regression|linear regression|logistic regression,2,data|ml|quant|science
+Classification,classification,2,data|ml
+Forecasting,forecasting|demand forecast,2,data|ml|quant
+Time series,time series|timeseries,2,data|ml|quant|science
+Causal inference,causal inference|causal analysis,2,data|ml|science
+XGBoost,xgboost|gradient boosting,2,data|ml|quant
+Data visualization,data visualisation|data visualization|visualization,2,data|science|product
+Dashboards,dashboard|dashboards,2,data|product
+ETL,etl|elt|data pipeline|pipelines,2,data|software
+Statistics,statistics|statistical analysis|hypothesis testing,2,data|ml|quant|science
+Segmentation,segmentation|cohort analysis|clustering|k-means,2,data|ml
+VBA,vba,1,data|quant
+Power Query,power query,1,data
+Git,git|github|version control,1,
+Airbyte,airbyte,1,data|software
+Airflow,airflow,1,data|ml|software
+GCP,gcp|google cloud,1,
+AWS,aws|amazon web services,1,
+Azure,azure,1,
+Vertex AI,vertex ai,1,ml|data
+Jira,jira,1,
+Agile,agile|scrum|sprint,1,
+NLP,nlp|natural language processing,1,ml|data|software
+Neural networks,neural network|deep learning,1,ml|data|software
+Monte Carlo,monte carlo,1,quant|data|science|engineering
+Linear programming,linear programming|milp|mixed integer,1,data|quant|engineering|ml
+Optimization,optimization|optimisation|optimizer,1,data|quant|engineering|ml
+LLM,llm|large language model|generative ai|genai,1,ml|data|software
+Prompt engineering,prompt engineering,1,ml|data|software
+Snowplow,snowplow,1,data|product
+Google Analytics,google analytics|ga4,1,data|product
+Salesforce,salesforce,1,data
+Alteryx,alteryx,1,data|quant
+SAS,sas,1,data|quant|science
+Stata,stata,1,data|quant|science
+MATLAB,matlab,1,engineering|hardware|science|quant|data
+Java,java,3,software
+JavaScript,javascript|node.js|nodejs,3,software|product
+TypeScript,typescript,3,software
+Go,golang,2,software
+C++,c++|cpp,3,software|hardware|quant|engineering
+C#,c#|.net|dotnet,2,software
+React,react|react.js|reactjs,2,software|product
+Kubernetes,kubernetes|k8s,2,software|ml|security_it
+Docker,docker|containers,2,software|ml|security_it
+REST APIs,rest api|rest apis|restful,2,software
+Microservices,microservices,1,software
+CI/CD,ci/cd|continuous integration|continuous delivery,1,software|ml
+Linux,linux|unix|bash,1,software|security_it|hardware
+Rust,rust,1,software
+Kotlin,kotlin,1,software
+Swift,swift|swiftui,1,software
+Distributed systems,distributed systems|system design,1,software|ml
+Data structures,data structures|algorithms,2,software|ml|quant
+PyTorch,pytorch,3,ml
+TensorFlow,tensorflow|keras,3,ml
+Computer vision,computer vision|opencv|image recognition,2,ml
+Transformers,transformers|hugging face|huggingface,2,ml
+MLOps,mlops|model deployment|mlflow,1,ml
+R,rstudio|r programming|tidyverse|ggplot2|ggplot,2,data|quant|science
+Probability,probability|stochastic,2,quant|ml
+Financial modeling,financial model|financial modeling|financial modelling|valuation|dcf,3,quant
+Derivatives,derivatives|options pricing|fixed income,2,quant
+Network security,network security|firewall|firewalls|ids/ips,2,security_it
+SIEM,siem|splunk|microsoft sentinel,2,security_it
+Incident response,incident response|threat detection|threat hunting,2,security_it
+Vulnerability management,vulnerability management|vulnerability scanning|nessus|penetration testing,2,security_it
+Networking,tcp/ip|dns|dhcp|routing|switching,2,security_it
+Active Directory,active directory|entra id|azure ad,1,security_it
+Security certifications,security+|comptia|cissp|ceh,2,security_it
+Security frameworks,nist|iso 27001|soc 2,1,security_it
+Verilog,verilog|systemverilog,3,hardware
+VHDL,vhdl,2,hardware
+PCB design,pcb|altium|orcad|cadence allegro,3,hardware
+Circuit design,circuit design|analog design|schematic capture|schematics,2,hardware
+Embedded C,embedded c|microcontroller|microcontrollers|rtos|arm cortex,2,hardware|software
+Lab equipment,oscilloscope|logic analyzer|spectrum analyzer,1,hardware
+Signal processing,signal processing|dsp,2,hardware|ml
+SPICE,spice|ltspice,1,hardware
+CAD,cad|solidworks|autocad|creo|catia|siemens nx|fusion 360,3,engineering|hardware
+FEA,fea|finite element|ansys|abaqus,2,engineering
+GD&T,gd&t,2,engineering
+CFD,cfd|computational fluid dynamics,1,engineering
+Lean / Six Sigma,lean manufacturing|six sigma|kaizen,2,engineering
+PLC,plc|plcs|ladder logic,2,engineering|hardware
+Civil design software,civil 3d|revit|microstation,2,engineering
+FE / EIT,eit|fe exam,1,engineering
+FMEA,fmea|dfmea|pfmea,1,engineering|hardware
+Assays,assay|assays|elisa|western blot,2,science
+PCR,pcr|qpcr|rt-pcr,2,science
+Cell culture,cell culture|tissue culture,2,science
+Mass spectrometry / HPLC,hplc|lc-ms|mass spectrometry|gc-ms,3,science
+GLP / GMP,glp|gmp|cgmp,2,science|engineering
+Sequencing,ngs|next-generation sequencing|rna-seq|sequencing,2,science
+Microscopy,microscopy|confocal,1,science
+Chromatography,chromatography,2,science
+Figma,figma,3,product
+User research,user research|usability testing|user interviews,3,product
+Prototyping,prototype|prototypes|prototyping|wireframe|wireframes,2,product
+Product roadmap,roadmap|product requirements|prd,2,product
+Adobe Creative Suite,illustrator|photoshop|adobe xd,1,product

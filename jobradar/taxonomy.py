@@ -30,82 +30,125 @@ from . import config
 
 # ---- Titles ---- #
 
-
 @dataclass(frozen=True)
 class TitleMatch:
     tier: str | None       # A | A-partial | B | C | N (negative) | None
     term: str | None
+    field: str | None = None    # a seeds/fields.csv id; None for N and no match
 
 
-_ANALYTICS_WORD = re.compile(
-    r"\b(analyst|analytics|analysis|data|business intelligence|bi|insights|"
-    r"reporting|quantitative|statistic)\w*\b", re.I
-)
-
-
-@lru_cache(maxsize=1)
-def _title_terms() -> dict[str, list[str]]:
-    buckets: dict[str, list[str]] = {"A": [], "B": [], "C": [], "N": []}
-    with config.TITLES_CSV.open(newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            buckets[row["tier"].strip()].append(row["term"].strip().lower())
-    return buckets
+@dataclass(frozen=True)
+class Field:
+    id: str
+    label: str
+    soc_codes: frozenset[str]
+    words: re.Pattern[str]      # recognises the field in a new-grad title
 
 
 @lru_cache(maxsize=1)
-def _negative_patterns() -> tuple[re.Pattern[str], ...]:
-    """Negative terms, matched with words allowed in between.
+def fields() -> tuple[Field, ...]:
+    """The STEM fields the tool covers, in priority order.
 
-    A plain substring test misses the way these titles are actually written:
-    "security analyst" does not appear in "Security Operations Analyst", and
-    eight infosec roles reached the results because of it. Any negative term
-    ending in a role noun becomes `<domain> ...up to three words... <noun>`.
-
-    This is only safe because the negative list holds different PROFESSIONS
-    rather than different industries. The owner is industry agnostic, so credit,
-    claims and fraud analytics are analytics jobs and are not in here; infosec,
-    software QA and wet-lab work are not analytics jobs and are.
+    The order decides a new-grad title that names more than one field: the
+    specific fields come first, data after them because "analyst" alone is a
+    weak word, and engineering last because "engineer" alone is the vaguest.
+    A word ending in * is a stem ("bio*" reads "biology"); any other word must
+    stand alone, so "bi" does not read "biology" and "it" does not read "items".
     """
-    nouns = ("analyst", "analysts", "administrator", "engineer", "specialist")
-    out: list[re.Pattern[str]] = []
-    for term in _title_terms()["N"]:
-        words = term.split()
-        if len(words) >= 2 and words[-1] in nouns:
-            head = r"\s+".join(re.escape(w) for w in words[:-1])
-            out.append(re.compile(
-                rf"(?<![a-z]){head}\b[\w\s/&,-]{{0,26}}?\b{re.escape(words[-1])}(?![a-z])"
+    out = []
+    with config.FIELDS_CSV.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            words = "|".join(
+                re.escape(w[:-1]) + r"\w*" if w.endswith("*") else re.escape(w) + r"s?(?![a-z0-9])"
+                for w in (w.strip() for w in row["words"].split("|")) if w
+            )
+            out.append(Field(
+                id=row["id"].strip(),
+                label=row["label"].strip(),
+                soc_codes=frozenset(c.strip() for c in row["soc_codes"].split("|") if c.strip()),
+                words=re.compile(rf"(?<![a-z0-9])(?:{words})", re.I),
             ))
-        else:
-            out.append(re.compile(rf"(?<![a-z]){re.escape(term)}(?![a-z])"))
     return tuple(out)
 
 
-def title_tier(title_norm_value: str) -> TitleMatch:
-    """Classify a normalized title.
+def field_by_id(field_id: str | None) -> Field | None:
+    return next((f for f in fields() if f.id == field_id), None)
 
-    Negative terms are checked first and win outright: "Security Analyst"
-    contains "analyst" but is not a role this tool is for.
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    """A term as whole words, with an optional plural.
+
+    Substring matching was safe while every term was a long analytics phrase.
+    With "ai engineer" and "it analyst" in the list it is not: those sit inside
+    "email engineer" and "audit analyst". The "-ing" ending keeps what substring
+    matching gave for free: "Software Engineering Intern" is a software engineer.
+    """
+    body = r"\s+".join(re.escape(w) for w in term.split())
+    return re.compile(rf"(?<![a-z0-9]){body}(?:s|es|ing)?(?![a-z0-9])")
+
+
+@lru_cache(maxsize=1)
+def _title_terms() -> dict[str, list[tuple[str, str | None, re.Pattern[str]]]]:
+    """Tier -> [(term, field, pattern)], longest term first.
+
+    Longest first is what lets "information security analyst" beat "security
+    analyst" and "business systems analyst" beat "systems analyst": the more
+    specific phrase names the field more reliably.
+    """
+    buckets: dict[str, list] = {"A": [], "B": [], "C": [], "N": []}
+    with config.TITLES_CSV.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            term = row["term"].strip().lower()
+            field_id = (row.get("field") or "").strip() or None
+            buckets[row["tier"].strip()].append((term, field_id, _term_pattern(term)))
+    for terms in buckets.values():
+        terms.sort(key=lambda t: -len(t[0]))
+    return buckets
+
+
+def _field_from_words(title_norm_value: str) -> str | None:
+    for f in fields():
+        if f.words.search(title_norm_value):
+            return f.id
+    return None
+
+
+def title_tier(title_norm_value: str) -> TitleMatch:
+    """Classify a normalized title into a tier and a field.
+
+    Negative terms are checked first and win outright. They are now only
+    professions outside STEM altogether (sales, recruiting): an infosec or lab
+    title used to be negative because the tool was for analytics, and is now a
+    title in its own field.
     """
     terms = _title_terms()
-    for pattern in _negative_patterns():
+    for term, _, pattern in terms["N"]:
         hit = pattern.search(title_norm_value)
         if hit:
             return TitleMatch("N", hit.group(0))
 
-    for term in terms["A"]:
-        if term in title_norm_value:
+    for term, field_id, pattern in terms["A"]:
+        if pattern.search(title_norm_value):
             # Exact, or exact plus a department qualifier after a separator.
             stripped = re.sub(r"[,\-–|/(].*$", "", title_norm_value).strip()
-            tier = "A" if stripped == term or title_norm_value == term else "A-partial"
-            return TitleMatch(tier, term)
+            exact = bool(re.fullmatch(pattern.pattern, stripped)) or title_norm_value == term
+            return TitleMatch("A" if exact else "A-partial", term, field_id)
 
-    for term in terms["C"]:
-        if term in title_norm_value and _ANALYTICS_WORD.search(title_norm_value):
-            return TitleMatch("C", term)
+    adjacent = next(((term, field_id) for term, field_id, pattern in terms["B"]
+                     if pattern.search(title_norm_value)), None)
 
-    for term in terms["B"]:
-        if term in title_norm_value:
-            return TitleMatch("B", term)
+    # A new-grad or intern marker only counts when the title also names a
+    # field: "Rotational Program" alone could be sales. An adjacent title in
+    # it names the field better than any single word: "Risk Analyst Intern"
+    # is quant because of "risk analyst", not data because of "analyst".
+    for term, _, pattern in terms["C"]:
+        if pattern.search(title_norm_value):
+            field_id = adjacent[1] if adjacent else _field_from_words(title_norm_value)
+            if field_id:
+                return TitleMatch("C", term, field_id)
+
+    if adjacent:
+        return TitleMatch("B", adjacent[0], adjacent[1])
 
     return TitleMatch(None, None)
 
@@ -118,35 +161,68 @@ _SENIORITY = re.compile(
     re.I,
 )
 
+# "Associate Product Manager" is the entry-level product job, and the word
+# "manager" in it is the role's name, not its seniority.
+_ENTRY_MANAGER = re.compile(
+    r"\b(?:associate|junior|jr\.?|rotational|entry[- ]level)\s+(?:product|program)\s+manager\b|"
+    r"\bapm\b", re.I)
+
 # `lead` gets its own pattern because the generic one is wrong. Reject a title
 # that LEADS with "lead", or "lead <role noun>". Never reject "lead generation"
 # (a marketing function), "leadership", or "team lead" buried in a longer title.
 _LEAD = re.compile(
     r"^lead\b(?!\s+generation)|"
-    r"\blead\s+(analyst|data|business|scientist|engineer|developer)\b|"
+    r"\blead\s+(analyst|data|business|scientist|engineer|developer|designer|researcher)\b|"
     # Lead as a trailing noun: "Analytics Lead", "Reporting Lead". These are
-    # leadership roles wearing an analytics title. Kept separate from the
+    # leadership roles wearing a field's title. Kept separate from the
     # leading-"lead" branch so "Lead Generation Analyst" stays in scope.
-    r"\b(analytics|analysis|data|bi|reporting|insights|science)\s+lead\b",
+    r"\b(analytics|analysis|data|bi|reporting|insights|science|engineering|software|"
+    r"research|security|design|product|hardware|ml|ai)\s+lead\b",
     re.I,
 )
-
-_INTERN = re.compile(r"\b(intern|internship|co-?op|apprentice|trainee)\b", re.I)
 
 
 def seniority_reject(title_norm_value: str) -> str | None:
     """Return the offending term, or None. Title only, never the description:
-    "you will work with senior analysts" does not make it a senior role."""
+    "you will work with senior analysts" does not make it a senior role.
+
+    Internships are no longer rejected here. They are what a student on CPT is
+    looking for; job_kind labels them instead.
+    """
     m = _SENIORITY.search(title_norm_value)
-    if m:
+    if m and not (m.group(1).lower() == "manager" and _ENTRY_MANAGER.search(title_norm_value)):
         return m.group(1).lower()
     m = _LEAD.search(title_norm_value)
     if m:
         return "lead"
-    m = _INTERN.search(title_norm_value)
-    if m:
-        return m.group(1).lower()
     return None
+
+
+# ---- Kind of job ---- #
+
+_INTERNSHIP = re.compile(
+    r"\b(intern|interns|internship|internships|summer\s+(?:analyst|associate|engineer|scientist)s?)\b", re.I)
+_COOP = re.compile(r"\bco-?op\b", re.I)
+_EARLY = re.compile(
+    r"\b(new\s+grad\w*|university\s+grad\w*|recent\s+grad\w*|early\s+career|early\s+talent|"
+    r"campus|entry[- ]level|rotational|graduate\s+program|apprentice\w*|trainee|"
+    r"associate\s+program|analyst\s+program)\b", re.I)
+
+KINDS = ("full-time", "new-grad", "internship", "co-op")
+
+
+def job_kind(title_norm_value: str) -> str:
+    """internship | co-op | new-grad | full-time, from the title alone.
+
+    A co-op is checked before an internship because "Co-op Intern" is a co-op.
+    """
+    if _COOP.search(title_norm_value):
+        return "co-op"
+    if _INTERNSHIP.search(title_norm_value):
+        return "internship"
+    if _EARLY.search(title_norm_value):
+        return "new-grad"
+    return "full-time"
 
 
 # ---- Sponsorship language ---- #
@@ -435,6 +511,7 @@ class Skill:
     canonical: str
     pattern: re.Pattern[str]
     weight: int
+    fields: frozenset[str] = frozenset()     # empty: counts in every field
 
 
 @lru_cache(maxsize=1)
@@ -450,15 +527,23 @@ def skills() -> tuple[Skill, ...]:
                 canonical=row["canonical"].strip(),
                 pattern=re.compile("|".join(parts), re.I),
                 weight=int(row["weight"]),
+                fields=frozenset(f.strip() for f in (row.get("fields") or "").split("|") if f.strip()),
             ))
     return tuple(out)
 
 
-def match_skills(text: str) -> tuple[list[str], int]:
-    """Return (matched canonical names, summed weight)."""
+def match_skills(text: str, field: str | None = None) -> tuple[list[str], int]:
+    """Return (matched canonical names, summed weight).
+
+    With a field, only the skills that count in it: a mechanical engineering
+    posting that mentions Excel should not score as if it were about Tableau.
+    Without one, every skill counts, as before fields existed.
+    """
     matched: list[str] = []
     total = 0
     for skill in skills():
+        if field and skill.fields and field not in skill.fields:
+            continue
         if skill.pattern.search(text):
             matched.append(skill.canonical)
             total += skill.weight

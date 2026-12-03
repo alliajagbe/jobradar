@@ -11,7 +11,8 @@ import pytest
 
 from jobradar.normalize import sentences, title_norm
 from jobradar.taxonomy import (
-    min_years_required, seniority_reject, sponsorship_text_verdict, title_tier,
+    fields, job_kind, min_years_required, seniority_reject, sponsorship_text_verdict,
+    title_tier,
 )
 
 
@@ -27,15 +28,16 @@ from jobradar.taxonomy import (
     ("Early Career Analytics Associate", "A-partial"),
     ("Risk Analyst", "B"),
     ("Financial Analyst", "B"),
-    ("Security Analyst", "N"),
-    ("SOC Analyst", "N"),
-    ("QA Analyst", "N"),
+    # Their own fields now, not a different profession: see test_title_field.
+    ("Security Analyst", "A"),
+    ("SOC Analyst", "A"),
+    ("QA Analyst", "B"),
     # Not negative any more: a domain is not a different profession. A bare
     # "Credit Analyst" still fails the gate, but on having no analytics term at
     # all, which is a different and more honest reason.
     ("Credit Analyst", None),
     ("Account Executive", "N"),
-    ("Software Engineer", None),
+    ("Software Engineer", "A"),
     ("Registered Nurse", None),
 ])
 def test_title_tier(title, tier):
@@ -53,8 +55,8 @@ def test_title_tier(title, tier):
     ("Data Architect", "architect"),
     ("Lead Data Scientist", "lead"),
     ("Analytics Lead", "lead"),
-    ("Data Analyst Intern", "intern"),
-    ("Analytics Co-op", "co-op"),
+    ("Software Engineering Lead", "lead"),
+    ("Product Manager", "manager"),
 ])
 def test_seniority_rejects(title, term):
     assert seniority_reject(title_norm(title)) == term
@@ -123,22 +125,103 @@ def test_min_years(text, years):
     assert min_years_required(text) == years
 
 
-@pytest.mark.parametrize("title", [
-    # A different profession wearing the word "analyst". A plain substring test
-    # missed every one of these: "security analyst" does not appear in
-    # "Security Operations Analyst", and eight infosec roles reached the live
-    # results because of it.
-    "Security Operations Analyst",
-    "Security Operations Analyst - Weekend 4x10 Shift",
-    "Cyber Threat Analyst",
-    "Information Security Analyst II",
-    "QA Automation Analyst",
-    "Quality Assurance Analyst",
-    "Laboratory Analyst",
-    "Clinical Research Analyst",
+@pytest.mark.parametrize("title,field", [
+    # These were negative while the tool was for analytics alone: a different
+    # profession wearing the word "analyst". They now belong to their own field,
+    # and the point of the test is unchanged: none of them may land in "data".
+    # A plain substring test put eight infosec roles in the analytics results.
+    ("Security Operations Analyst", "security_it"),
+    ("Security Operations Analyst - Weekend 4x10 Shift", "security_it"),
+    ("Cyber Threat Analyst", "security_it"),
+    ("Information Security Analyst II", "security_it"),
+    ("QA Automation Analyst", "software"),
+    ("Quality Assurance Analyst", "software"),
+    ("Laboratory Analyst", "science"),
+    ("Clinical Research Analyst", "science"),
+    ("Software Engineer", "software"),
+    ("Machine Learning Engineer", "ml"),
+    ("Quantitative Researcher", "quant"),
+    ("Firmware Engineer", "hardware"),
+    ("Mechanical Engineer", "engineering"),
+    ("Research Scientist", "science"),
+    ("Associate Product Manager", "product"),
+    ("Data Analyst", "data"),
+    # Longest term wins: the specific phrase names the field.
+    ("Business Systems Analyst", "data"),
+    ("Embedded Software Engineer", "software"),
 ])
-def test_different_professions_are_rejected(title):
-    assert title_tier(title_norm(title)).tier == "N"
+def test_title_field(title, field):
+    assert title_tier(title_norm(title)).field == field, title
+
+
+@pytest.mark.parametrize("title", [
+    # Whole words only. As substrings, "ai engineer" and "it analyst" sit inside
+    # these and would have pulled them into the feed.
+    "Email Engineer",
+    "Audit Analyst",
+    "Account Executive",
+    "Recruiter, Engineering",
+    "Registered Nurse",
+])
+def test_titles_outside_stem_are_not_matched(title):
+    assert title_tier(title_norm(title)).tier in (None, "N"), title
+
+
+def test_plurals_still_match():
+    assert title_tier(title_norm("Software Engineers")).field == "software"
+
+
+@pytest.mark.parametrize("title,field", [
+    ("New Grad Rotational Analyst Program", "data"),
+    ("Early Career Program - Engineering", "engineering"),
+    ("Campus Hire, Technology", "software"),
+])
+def test_new_grad_titles_take_their_field_from_their_words(title, field):
+    m = title_tier(title_norm(title))
+    assert (m.tier, m.field) == ("C", field)
+
+
+def test_new_grad_marker_alone_is_not_enough():
+    assert title_tier(title_norm("Rotational Program")).tier is None
+
+
+@pytest.mark.parametrize("title", [
+    "Associate Product Manager", "APM, Consumer", "Rotational Product Manager",
+])
+def test_entry_level_product_manager_is_not_senior(title):
+    assert seniority_reject(title_norm(title)) is None
+
+
+@pytest.mark.parametrize("title,kind", [
+    ("Data Analyst Intern", "internship"),
+    ("Software Engineering Internship, Summer 2027", "internship"),
+    ("Summer Analyst", "internship"),
+    ("Analytics Co-op", "co-op"),
+    ("Co-op Intern, Mechanical", "co-op"),
+    ("Software Engineer, New Grad", "new-grad"),
+    ("Early Career Data Scientist", "new-grad"),
+    ("Data Analyst", "full-time"),
+    ("Internal Tools Engineer", "full-time"),     # "intern" is a word, not a prefix
+])
+def test_job_kind(title, kind):
+    assert job_kind(title_norm(title)) == kind
+
+
+@pytest.mark.parametrize("title", ["Data Analyst Intern", "Analytics Co-op"])
+def test_internships_are_no_longer_rejected(title):
+    # A student on CPT is looking for exactly these.
+    assert seniority_reject(title_norm(title)) is None
+
+
+def test_every_title_field_is_a_known_field():
+    import csv
+    from jobradar import config
+    known = {f.id for f in fields()}
+    with config.TITLES_CSV.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            if row["tier"] in ("A", "B"):
+                assert row["field"] in known, row
+
 
 
 @pytest.mark.parametrize("title", [
@@ -373,3 +456,47 @@ def test_not_offers_of_sponsorship(sentence):
 ])
 def test_offers_of_sponsorship(sentence):
     assert _verdict(sentence).verdict == "says_yes"
+
+
+def test_skills_count_only_in_their_fields():
+    from jobradar.taxonomy import match_skills
+    text = "SolidWorks, ANSYS, GD&T, Excel. Tableau a plus."
+    matched, _ = match_skills(text, "engineering")
+    assert "Tableau" not in matched and {"CAD", "FEA", "GD&T", "Excel"} <= set(matched)
+    # Without a field every skill counts, as it did before fields existed.
+    assert "Tableau" in match_skills(text)[0]
+
+
+@pytest.mark.parametrize("text", ["Our R&D team.", "Go to the careers page.", "Swiftly."])
+def test_short_skill_names_are_not_read_from_ordinary_words(text):
+    from jobradar.taxonomy import match_skills
+    assert match_skills(text)[0] == []
+
+
+def test_every_skill_field_is_a_known_field():
+    from jobradar.taxonomy import skills
+    known = {f.id for f in fields()}
+    for skill in skills():
+        assert skill.fields <= known, skill.canonical
+
+
+@pytest.mark.parametrize("title,tier,field", [
+    # Whole-word matching must still read "-ing": these matched as substrings
+    # before, and internship titles are written this way.
+    ("Mechanical Engineering Intern", "A-partial", "engineering"),
+    ("Software Engineering Intern", "A-partial", "software"),
+    # An intern or co-op marker takes its field from the title's words.
+    ("Data Science Intern", "C", "data"),
+    ("Biology Co-op", "C", "science"),            # not "bi" for business intelligence
+    ("Chemistry Lab Intern", "C", "science"),
+    ("Summer Analyst, Investment Banking", "C", "quant"),
+    # ...or from an adjacent title inside it, which names the field better.
+    ("Risk Analyst Intern", "C", "quant"),
+])
+def test_internship_titles_find_their_field(title, tier, field):
+    m = title_tier(title_norm(title))
+    assert (m.tier, m.field) == (tier, field)
+
+
+def test_an_internship_outside_stem_is_not_matched():
+    assert title_tier(title_norm("Marketing Intern")).tier is None

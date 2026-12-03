@@ -110,9 +110,11 @@ One-time, and better run as workflows because of the download size:
 
 ## Retargeting it
 
-- `profile/profile.yaml` — target cities, claimed skills, Workday search terms
-- `seeds/titles.csv` — which titles count, and which are rejected outright
-- `seeds/skills.csv` — the skill lexicon and its weights
+- `profile/profile.yaml` — target cities, claimed skills, excluded companies
+- `seeds/fields.csv` — the STEM fields covered, each with its SOC codes
+- `seeds/titles.csv` — which titles count, in which field, and which are rejected outright
+- `seeds/skills.csv` — the skill lexicon, its weights, and the fields each skill counts in
+- `jobradar/config.py` `WORKDAY_SEARCH_TERMS` — what Workday tenants are searched for, per field
 - `seeds/boards.csv` — companies to watch
 - `jobradar/config.py` — every scoring constant, each with a comment saying what
   breaks if you change it

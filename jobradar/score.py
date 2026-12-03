@@ -71,6 +71,7 @@ def score_job(
     level_penalty: int,
     level_label: str | None,
     profile_skills: set[str],
+    field: str | None = None,
     now: datetime | None = None,
 ) -> Scored:
     now = now or datetime.now(timezone.utc)
@@ -84,7 +85,7 @@ def score_job(
                                 f'{label}: "{title_term}"' if title_term else label))
 
     # Skills
-    matched, weight = taxonomy.match_skills(description_text)
+    matched, weight = taxonomy.match_skills(description_text, field)
     skill_points = config.MAX_SKILLS * min(1.0, weight / config.SKILL_SATURATION)
     components.append(Component(
         "Skills", skill_points, config.MAX_SKILLS,
