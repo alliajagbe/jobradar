@@ -4,7 +4,6 @@
 # This file is committed to a public repo, so it holds a skill keyword list and
 # nothing else. No name, no contact details, no resume text.
 
-experience_years: 1          # post-graduate full-time. Drives the years-of-experience gate.
 max_years_accepted: 5        # postings asking for more than this are dropped
 
 locations:

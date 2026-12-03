@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from . import config
+from .lca import parse_socs
 from .normalize import employer_norm
 
 SIGNALS = ("strong", "some", "never_filed", "unknown", "explicit_no")
@@ -31,6 +32,38 @@ class EmployerStats:
     analyst_certified: int
     denied: int
     last_decision: str
+    # Columns added for the wider audience. Defaulted so a table written before
+    # they existed still loads; those employers read as zero until re-ingested.
+    withdrawn: int = 0
+    entry_certified: int = 0
+    e3_certified: int = 0
+    h1b1_certified: int = 0
+    socs: tuple = ()        # ((soc, certified), ...) most filed first
+
+    def soc_certified(self, codes) -> int:
+        """H-1B certified filings in any of these six-digit SOC codes."""
+        return sum(n for soc, n in self.socs if soc in codes)
+
+
+def merge_stats(key: str, display_name: str, found: list["EmployerStats"]) -> "EmployerStats":
+    """Sum several entities' stats into one. Every count adds; dates take the max."""
+    socs: dict[str, int] = {}
+    for e in found:
+        for soc, n in e.socs:
+            socs[soc] = socs.get(soc, 0) + n
+    return EmployerStats(
+        norm_name=key,
+        display_name=display_name,
+        certified=sum(e.certified for e in found),
+        analyst_certified=sum(e.analyst_certified for e in found),
+        denied=sum(e.denied for e in found),
+        last_decision=max((e.last_decision or "") for e in found),
+        withdrawn=sum(e.withdrawn for e in found),
+        entry_certified=sum(e.entry_certified for e in found),
+        e3_certified=sum(e.e3_certified for e in found),
+        h1b1_certified=sum(e.h1b1_certified for e in found),
+        socs=tuple(sorted(socs.items(), key=lambda kv: (-kv[1], kv[0]))),
+    )
 
 
 def combine(employers: dict, names) -> "EmployerStats | None":
@@ -47,14 +80,7 @@ def combine(employers: dict, names) -> "EmployerStats | None":
     if len(found) == 1:
         return found[0]
     widest = max(found, key=lambda e: e.certified)
-    return EmployerStats(
-        norm_name=widest.norm_name,
-        display_name=widest.display_name,
-        certified=sum(e.certified for e in found),
-        analyst_certified=sum(e.analyst_certified for e in found),
-        denied=sum(e.denied for e in found),
-        last_decision=max((e.last_decision or "") for e in found),
-    )
+    return merge_stats(widest.norm_name, widest.display_name, found)
 
 
 @lru_cache(maxsize=1)
@@ -86,22 +112,32 @@ def employer_table() -> dict[str, EmployerStats]:
                 analyst_certified=int(row["analyst_certified"] or 0),
                 denied=int(row["denied"] or 0),
                 last_decision=row.get("last_decision") or "",
+                withdrawn=int(row.get("withdrawn") or 0),
+                entry_certified=int(row.get("entry_certified") or 0),
+                e3_certified=int(row.get("e3_certified") or 0),
+                h1b1_certified=int(row.get("h1b1_certified") or 0),
+                socs=tuple(parse_socs(row.get("socs") or "").items()),
             )
             current = merged.get(key)
             if current is None:
                 merged[key] = incoming
                 continue
-            merged[key] = EmployerStats(
-                norm_name=key,
-                # Keep the spelling of whichever variant files the most.
-                display_name=(current.display_name if current.certified >= incoming.certified
-                              else incoming.display_name),
-                certified=current.certified + incoming.certified,
-                analyst_certified=current.analyst_certified + incoming.analyst_certified,
-                denied=current.denied + incoming.denied,
-                last_decision=max(current.last_decision, incoming.last_decision),
-            )
+            # Keep the spelling of whichever variant files the most.
+            name = (current.display_name if current.certified >= incoming.certified
+                    else incoming.display_name)
+            merged[key] = merge_stats(key, name, [current, incoming])
     return merged
+
+
+# Every text verdict that makes a posting a "no" for someone needing sponsorship.
+# no_sponsor_opt_ok is one too, for H-1B, but says plainly that OPT is welcome.
+REFUSALS = {
+    "says_no": "the posting says no sponsorship",
+    "no_sponsor_opt_ok": "no visa sponsorship, but open to OPT",
+    "rejects_opt": "the posting does not accept OPT or CPT",
+    "requires_citizenship": "the posting requires US citizenship",
+    "requires_clearance": "the posting requires a security clearance",
+}
 
 
 @dataclass(frozen=True)
@@ -146,12 +182,10 @@ def resolve(
     """
     verdict = text_verdict.verdict
 
-    if verdict in ("says_no", "requires_citizenship", "requires_clearance"):
-        detail = {
-            "says_no": "the posting says no sponsorship",
-            "requires_citizenship": "the posting requires US citizenship",
-            "requires_clearance": "the posting requires a security clearance",
-        }[verdict]
+    if verdict in REFUSALS:
+        detail = REFUSALS[verdict]
+        if verdict == "requires_citizenship" and text_verdict.pattern == "citizen_or_green_card":
+            detail = "the posting requires US citizenship or a green card"
         return Signal("explicit_no", detail, verdict, text_verdict.evidence,
                       text_verdict.positive_evidence, _c(stats), _a(stats),
                       match_method, match_score)

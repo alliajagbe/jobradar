@@ -33,7 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-from . import normalize, taxonomy
+from . import config, normalize, taxonomy
 from .sources import Board, SourceError, build_sources
 
 CC_COLLINFO = "https://index.commoncrawl.org/collinfo.json"
@@ -41,7 +41,7 @@ CC_COLLINFO = "https://index.commoncrawl.org/collinfo.json"
 # Common Crawl asks crawlers to identify themselves, and throttles hard from
 # cloud IP ranges: a GitHub Actions runner gets 503 SlowDown where a laptop
 # sails through. Hence the retries, and hence CrawlError below.
-CC_HEADERS = {"User-Agent": "jobradar/0.1 (personal job search; +https://github.com/alliajagbe/jobradar)"}
+CC_HEADERS = {"User-Agent": f"jobradar/0.1 (job search tool; +https://github.com/{config.GITHUB_REPO})"}
 CC_ATTEMPTS = 5
 
 

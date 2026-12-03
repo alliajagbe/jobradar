@@ -289,3 +289,87 @@ def test_eligible_to_work_is_not_a_clearance():
     for s in ("Must be eligible to work in the United States.",
               "Applicants must be authorized to work in the United States."):
         assert sponsorship_text_verdict(sentences(s)).verdict == "silent", s
+
+
+# ---- Visa language for a wider audience (F-1, OPT, green card) ---- #
+
+def _verdict(text):
+    return sponsorship_text_verdict(sentences(text))
+
+
+@pytest.mark.parametrize("sentence", [
+    "US Citizen or Green Card holder required.",
+    "Green card holders only.",
+    "Only U.S. citizens and permanent residents will be considered.",
+    "Must have permanent work authorization in the US.",
+    "Must be a U.S. citizen or permanent resident.",
+])
+def test_citizen_or_green_card_is_its_own_requirement(sentence):
+    r = _verdict(sentence)
+    assert (r.verdict, r.pattern) == ("requires_citizenship", "citizen_or_green_card")
+
+
+def test_citizens_only_keeps_its_own_name():
+    assert _verdict("Must be a U.S. citizen.").pattern == "citizenship"
+
+
+def test_equal_opportunity_boilerplate_is_not_a_requirement():
+    # Names citizens and permanent residents, but as people welcome to apply.
+    assert _verdict(
+        "All qualified applicants, including U.S. citizens, permanent residents "
+        "and refugees, are encouraged to apply."
+    ).verdict == "silent"
+
+
+@pytest.mark.parametrize("sentence", [
+    "We cannot hire candidates on F-1 OPT.",
+    "Candidates requiring CPT or OPT will not be considered.",
+    "We are unable to support STEM OPT extensions.",
+])
+def test_refusing_opt_is_not_the_same_as_refusing_h1b(sentence):
+    assert _verdict(sentence).verdict == "rejects_opt"
+
+
+@pytest.mark.parametrize("text", [
+    "We do not sponsor visas, but OPT candidates are welcome.",
+    "We do not sponsor visas. OPT candidates are welcome to apply.",
+])
+def test_no_h1b_but_opt_welcome_is_not_a_flat_no(text):
+    r = _verdict(text)
+    assert r.verdict == "no_sponsor_opt_ok"
+    assert "OPT" in r.positive_evidence
+
+
+def test_opt_is_a_word_not_a_prefix():
+    assert _verdict("This is not an option for remote candidates.").verdict == "silent"
+
+
+def test_eligible_without_employer_sponsorship_is_a_refusal():
+    assert _verdict(
+        "Must be eligible to work in the US without employer sponsorship."
+    ).verdict == "says_no"
+
+
+def test_refusing_h1b_transfers_is_a_refusal_not_an_offer():
+    assert _verdict("We do not support H-1B transfers.").verdict == "says_no"
+
+
+@pytest.mark.parametrize("sentence", [
+    "We sponsor community hackathons.",
+    "This role is cap-exempt? No.",
+    # An application question is asked of every applicant, including at
+    # employers that do sponsor, so it is not read either way.
+    "Will you now or in the future require sponsorship for employment visa status?",
+])
+def test_not_offers_of_sponsorship(sentence):
+    assert _verdict(sentence).verdict == "silent"
+
+
+@pytest.mark.parametrize("sentence", [
+    "We are able to offer visa sponsorship for this role.",
+    "H-1B sponsorship available.",
+    "We sponsor H-1B visas for qualified candidates.",
+    "As a university we are a cap-exempt employer.",
+])
+def test_offers_of_sponsorship(sentence):
+    assert _verdict(sentence).verdict == "says_yes"

@@ -74,3 +74,85 @@ def test_employer_table_renormalizes_at_load(tmp_path, monkeypatch):
     assert table["ANTHROPIC"].certified == 304     # merged, not overwritten
     assert table["ANTHROPIC"].analyst_certified == 64
     assert table["ANTHROPIC"].last_decision == "2026-07-01"
+
+
+# ---- _fold: what one DOL row adds to an employer ---- #
+
+from collections import defaultdict as _dd
+
+from jobradar.lca import Agg, _fold, case_outcome, parse_socs, visa_class, write_table
+
+_COLS = ["EMPLOYER_NAME", "CASE_STATUS", "VISA_CLASS", "SOC_CODE", "PW_WAGE_LEVEL",
+         "DECISION_DATE", "WORKSITE_STATE"]
+_INDEX = {c: i for i, c in enumerate(_COLS)}
+
+
+def _fold_rows(*rows):
+    totals = _dd(Agg)
+    for r in rows:
+        _fold(totals, r, _INDEX)
+    return totals
+
+
+def _row(status="Certified", visa="H-1B", soc="15-2051.00", level="I",
+         name="Acme Analytics Inc", date="2026-03-01"):
+    return (name, status, visa, soc, level, date, "NC")
+
+
+@pytest.mark.parametrize("raw,outcome", [
+    ("Certified", "certified"),
+    ("Certified - Withdrawn", "withdrawn"),
+    ("Withdrawn", "withdrawn"),
+    ("Denied", "denied"),
+    (None, "other"),
+])
+def test_case_outcome(raw, outcome):
+    assert case_outcome(raw) == outcome
+
+
+@pytest.mark.parametrize("raw,cls", [
+    ("H-1B", "H-1B"), ("H-1B1 Chile", "H-1B1"), ("H-1B1 Singapore", "H-1B1"),
+    ("E-3 Australian", "E-3"), (None, "H-1B"),
+])
+def test_visa_class(raw, cls):
+    assert visa_class(raw) == cls
+
+
+def test_certified_withdrawn_is_not_a_sponsorship():
+    agg = next(iter(_fold_rows(_row(), _row(status="Certified - Withdrawn")).values()))
+    assert (agg.certified, agg.withdrawn) == (1, 1)
+
+
+def test_e3_and_h1b1_are_counted_apart_from_h1b():
+    agg = next(iter(_fold_rows(
+        _row(), _row(visa="E-3 Australian"), _row(visa="H-1B1 Singapore"),
+    ).values()))
+    assert (agg.certified, agg.e3_certified, agg.h1b1_certified) == (1, 1, 1)
+    assert agg.analyst_certified == 1       # E-3 does not reach the H-1B counts
+
+
+def test_entry_level_wage_and_soc_counts():
+    agg = next(iter(_fold_rows(
+        _row(level="I"), _row(level="II", soc="15-1252.00"), _row(level="IV"),
+    ).values()))
+    assert agg.entry_certified == 2
+    assert dict(agg.socs) == {"15-2051": 2, "15-1252": 1}
+
+
+def test_new_columns_survive_the_table(tmp_path, monkeypatch):
+    from jobradar import config as cfg, sponsorship
+
+    monkeypatch.setattr(cfg, "SPONSORS_CSV_GZ", tmp_path / "s.csv.gz")
+    write_table(_fold_rows(
+        _row(), _row(level="III", soc="15-1252.00"), _row(status="Certified - Withdrawn"),
+        _row(visa="E-3 Australian"),
+    ))
+    sponsorship.employer_table.cache_clear()
+    stats = next(iter(sponsorship.employer_table().values()))
+    sponsorship.employer_table.cache_clear()
+    assert (stats.certified, stats.withdrawn, stats.entry_certified, stats.e3_certified) == (2, 1, 1, 1)
+    assert stats.soc_certified({"15-1252"}) == 1
+
+
+def test_parse_socs_ignores_junk():
+    assert parse_socs("15-2051:3;bad;15-1252:x;15-1252:2") == {"15-2051": 3, "15-1252": 2}

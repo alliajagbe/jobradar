@@ -32,7 +32,7 @@ from __future__ import annotations
 import csv
 import gzip
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 import httpx
@@ -58,8 +58,48 @@ def soc_base(value: object) -> str:
 
 WANTED = {
     "EMPLOYER_NAME", "CASE_STATUS", "VISA_CLASS", "SOC_CODE",
-    "WORKSITE_STATE", "WAGE_RATE_OF_PAY_FROM", "DECISION_DATE",
+    "WORKSITE_STATE", "WAGE_RATE_OF_PAY_FROM", "DECISION_DATE", "PW_WAGE_LEVEL",
 }
+
+# The LCA file covers three visa classes. Only H-1B is the one most students
+# will need; E-3 (Australians) and H-1B1 (Chileans, Singaporeans) are counted
+# separately because to the right person they matter more, and folding them
+# into H-1B made an E-3-heavy employer look like an H-1B sponsor.
+_E3 = "E-3"
+_H1B1 = "H-1B1"
+
+
+def visa_class(value: object) -> str:
+    """H-1B, H-1B1 or E-3. A missing column means an old file, which was H-1B."""
+    text = str(value or "").upper().replace(" ", "")
+    if text.startswith("E-3") or text.startswith("E3"):
+        return _E3
+    if text.startswith("H-1B1") or text.startswith("H1B1"):
+        return _H1B1
+    return "H-1B"
+
+
+def case_outcome(value: object) -> str:
+    """certified | withdrawn | denied | other.
+
+    "Certified - Withdrawn" starts with CERTIFIED, and was counted as
+    certified. It means the employer pulled the filing after it was approved:
+    no worker came of it, so it is withdrawn, not a sponsorship.
+    """
+    text = str(value or "").upper()
+    if "WITHDRAWN" in text:
+        return "withdrawn"
+    if text.startswith("CERTIFIED"):
+        return "certified"
+    if text.startswith("DENIED"):
+        return "denied"
+    return "other"
+
+
+def is_entry_wage(value: object) -> bool:
+    """Prevailing wage Level I or II: what an employer files for a new graduate."""
+    text = str(value or "").strip().upper()
+    return text in {"I", "II", "LEVEL I", "LEVEL II", "1", "2"}
 
 
 def find_lca_files() -> list[tuple[str, str]]:
@@ -137,6 +177,11 @@ class Agg:
     analyst_certified: int = 0
     last_decision: str = ""
     states: set = field(default_factory=set)
+    withdrawn: int = 0
+    entry_certified: int = 0        # H-1B certified at wage Level I or II
+    e3_certified: int = 0
+    h1b1_certified: int = 0
+    socs: Counter = field(default_factory=Counter)     # H-1B certified by SOC
 
 
 def ingest(paths: list, *, progress=None, row_limit: int | None = None) -> dict[str, Agg]:
@@ -186,13 +231,25 @@ def _fold(totals: dict[str, Agg], row, index: dict[str, int]) -> None:
     if not agg.display_name:
         agg.display_name = str(raw_name).strip()
 
-    status = str(cell("CASE_STATUS") or "").upper()
-    certified = status.startswith("CERTIFIED")
-    if certified:
-        agg.certified += 1
-        if soc_base(cell("SOC_CODE")) in config.ANALYST_SOC_CODES:
-            agg.analyst_certified += 1
-    elif status.startswith("DENIED"):
+    outcome = case_outcome(cell("CASE_STATUS"))
+    visa = visa_class(cell("VISA_CLASS"))
+    if outcome == "certified":
+        if visa == _E3:
+            agg.e3_certified += 1
+        elif visa == _H1B1:
+            agg.h1b1_certified += 1
+        else:
+            agg.certified += 1
+            soc = soc_base(cell("SOC_CODE"))
+            if soc:
+                agg.socs[soc] += 1
+            if soc in config.ANALYST_SOC_CODES:
+                agg.analyst_certified += 1
+            if is_entry_wage(cell("PW_WAGE_LEVEL")):
+                agg.entry_certified += 1
+    elif outcome == "withdrawn":
+        agg.withdrawn += 1
+    elif outcome == "denied":
         agg.denied += 1
 
     decided = cell("DECISION_DATE")
@@ -204,6 +261,20 @@ def _fold(totals: dict[str, Agg], row, index: dict[str, int]) -> None:
     state = cell("WORKSITE_STATE")
     if state:
         agg.states.add(str(state).strip().upper())
+
+
+def format_socs(counts) -> str:
+    """"15-1252:40;15-2051:12", most filed first. Read back by parse_socs."""
+    return ";".join(f"{soc}:{n}" for soc, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+def parse_socs(text: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for part in (text or "").split(";"):
+        soc, _, n = part.partition(":")
+        if soc and n.isdigit():
+            out[soc] = out.get(soc, 0) + int(n)
+    return out
 
 
 def write_table(totals: dict[str, Agg], *, top: int = 100_000) -> int:
@@ -218,10 +289,13 @@ def write_table(totals: dict[str, Agg], *, top: int = 100_000) -> int:
     with gzip.open(config.SPONSORS_CSV_GZ, "wt", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["norm_name", "display_name", "certified", "analyst_certified",
-                         "denied", "last_decision", "states"])
+                         "denied", "last_decision", "states", "withdrawn",
+                         "entry_certified", "e3_certified", "h1b1_certified", "socs"])
         for key, agg in ranked:
             writer.writerow([key, agg.display_name, agg.certified, agg.analyst_certified,
-                             agg.denied, agg.last_decision, ",".join(sorted(agg.states))])
+                             agg.denied, agg.last_decision, ",".join(sorted(agg.states)),
+                             agg.withdrawn, agg.entry_certified, agg.e3_certified,
+                             agg.h1b1_certified, format_socs(agg.socs)])
     return len(ranked)
 
 

@@ -12,6 +12,7 @@ Actions runner, and both should behave identically.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -135,4 +136,9 @@ FUZZY_MIN_NAME_LEN = 5
 # The local helper. A constant rather than an env var, matching this module.
 HELPER_PORT = 8777
 
-ACTIONS_URL = "https://github.com/alliajagbe/jobradar/actions/workflows/refresh.yml"
+# The repository this copy publishes from. Actions sets GITHUB_REPOSITORY; set it
+# yourself when running a fork locally. Everything that names the repo or the
+# Pages site derives from this one value.
+GITHUB_REPO = os.environ.get("GITHUB_REPOSITORY") or "alliajagbe/jobradar"
+PAGES_ORIGIN = f"https://{GITHUB_REPO.split('/')[0].lower()}.github.io"
+ACTIONS_URL = f"https://github.com/{GITHUB_REPO}/actions/workflows/refresh.yml"

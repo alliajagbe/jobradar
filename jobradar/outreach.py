@@ -124,7 +124,7 @@ class Person:
     email: str = ""
     location: str = ""
     # Kept separate from `name` because the greeting needs the first name
-    # alone: "Hi Jordan", not "Hi Jordan Avery Lee".
+    # alone: "Hi Jordan", not "Hi Jordan Avery Ellison".
     first_name: str = ""
     last_name: str = ""
     linkedin: str = ""
@@ -209,7 +209,7 @@ def _split_role(blob: str) -> tuple:
 def _line_with_email(line: str) -> list | None:
     """One line holding a whole person, with the address as the anchor.
 
-    "Jordan Lee x@y.com HR Data Analyst at ABB Americas" is what a
+    "Jordan Ellison x@y.com HR Data Analyst at ABB Americas" is what a
     directory profile looks like once its segments are copied together, and it
     is the shape the owner actually had. Without this the whole line was read as
     somebody's name.

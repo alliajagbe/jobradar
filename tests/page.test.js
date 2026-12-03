@@ -1,6 +1,6 @@
 const fs = require("fs"), path = require("path");
 const { JSDOM } = require("jsdom");
-const ROOT = "/Users/alli/dev/jobCollections/jobradar/docs";
+const ROOT = path.join(__dirname, "..", "docs");
 
 const cards    = JSON.parse(fs.readFileSync(path.join(ROOT, "data/jobs.json")));
 /* The page defaults to "posted in the last 3 days", so every card in a feed
@@ -23,7 +23,7 @@ freshen(filtered);
 const meta     = JSON.parse(fs.readFileSync(path.join(ROOT, "data/meta.json")));
 
 const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
-  runScripts: "outside-only", url: "https://alliajagbe.github.io/jobradar/",
+  runScripts: "outside-only", url: "https://example.github.io/jobradar/",
   pretendToBeVisual: true,
 });
 const w = dom.window;
@@ -88,7 +88,7 @@ w.fetch = (u, opts) => {
     return Promise.resolve({ ok: true, json: () => Promise.resolve({entries: [
       {slug:"AcmeAnalyst", status:"ready", url:"https://job-boards.greenhouse.io/acme/jobs/123456",
        company:"Acme", title:"Data Analyst", dedupe_key:"added:https://job-boards.greenhouse.io/acme/jobs/123456",
-       pdf:"/x/YourNameAcmeAnalystResume.pdf", updated_at:"2026-09-17T00:00:00Z"},
+       pdf:"/x/AcmeAnalystResume.pdf", updated_at:"2026-09-17T00:00:00Z"},
       {slug:"SkipCo", status:"failed", error:"skipped by the owner: not a fit",
        company:"SkipCo", title:"Senior Analyst", url:"https://example.com/skip", dedupe_key:"skipco"},
       // No dedupe_key at all. This is the shape that produced a phantom row:
@@ -99,7 +99,7 @@ w.fetch = (u, opts) => {
   }
   if (u.includes("/api/queue/")) {
     return Promise.resolve({ ok: true, json: () => Promise.resolve(
-      {slug: "AcmeAnalyst", status: "ready", pdf: "/x/YourNameAcmeAnalystResume.pdf"}) });
+      {slug: "AcmeAnalyst", status: "ready", pdf: "/x/AcmeAnalystResume.pdf"}) });
   }
   const body = u.includes("meta") ? meta : u.includes("filtered") ? filtered : cards;
   return Promise.resolve({ json: () => Promise.resolve(body) });
@@ -445,7 +445,7 @@ setTimeout(() => {
       store["jobradar.tracker.v1"] = JSON.stringify(
         Object.assign({}, priorTracker, {"survives-a-reload": {process: "complete", updated: "2026-09-23"}}));
       const dom2 = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
-        runScripts: "outside-only", url: "https://alliajagbe.github.io/jobradar/",
+        runScripts: "outside-only", url: "https://example.github.io/jobradar/",
         pretendToBeVisual: true,
       });
       const w2 = dom2.window;
@@ -465,7 +465,7 @@ setTimeout(() => {
       // The heal must still do its job.
       store["jobradar.tracker.v1"] = JSON.stringify({"": {}, "undefined": {}, "ok": {process: "complete"}});
       const dom3 = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
-        runScripts: "outside-only", url: "https://alliajagbe.github.io/jobradar/", pretendToBeVisual: true });
+        runScripts: "outside-only", url: "https://example.github.io/jobradar/", pretendToBeVisual: true });
       const w3 = dom3.window;
       w3.fetch = w.fetch; w3.AbortController = w.AbortController;
       Object.defineProperty(w3, "localStorage", { value: w.localStorage });
@@ -997,16 +997,16 @@ setTimeout(() => {
          the address in the middle. The parser read the whole line as somebody's
          name, which is the worst failure available here — that name goes into
          a note they read. */
-      await readPaste("Jordan Avery Lee jordan.lee@example.com "
+      await readPaste("Jordan Avery Ellison jordan.ellison@example.com "
                       + "HR Data Analyst at Big Analytics");
       check("a one-line profile splits on the address",
-            pasteRows().length === 1 && cellValue(0, 0) === "Jordan Avery Lee",
+            pasteRows().length === 1 && cellValue(0, 0) === "Jordan Avery Ellison",
             cellValue(0, 0));
       check("the role and the employer come apart at \" at \"",
             cellValue(0, 1) === "HR Data Analyst" && cellValue(0, 2) === "Big Analytics",
             [cellValue(0, 1), cellValue(0, 2)].join(" | "));
       check("the address is picked out of the middle",
-            cellValue(0, 3) === "jordan.lee@example.com", cellValue(0, 3));
+            cellValue(0, 3) === "jordan.ellison@example.com", cellValue(0, 3));
       check("a name never swallows the whole line",
             !cellValue(0, 0).includes("@") && !cellValue(0, 0).includes(" at "),
             cellValue(0, 0));
@@ -1139,7 +1139,7 @@ setTimeout(() => {
       // every time a check earlier in the file logs one more.
       const beforeReload = Object.keys(JSON.parse(store["jobradar.outreach.v1"] || "{}")).length;
       const dom4 = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
-        runScripts: "outside-only", url: "https://alliajagbe.github.io/jobradar/", pretendToBeVisual: true });
+        runScripts: "outside-only", url: "https://example.github.io/jobradar/", pretendToBeVisual: true });
       const w4 = dom4.window;
       w4.fetch = w.fetch; w4.AbortController = w.AbortController;
       Object.defineProperty(w4, "localStorage", { value: w.localStorage });
@@ -1157,7 +1157,7 @@ setTimeout(() => {
       store["jobradar.outreach.v1"] = JSON.stringify({
         empty: {stage: "sent"}, real: {person: "X", org: "Y", stage: "sent"} });
       const dom5 = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
-        runScripts: "outside-only", url: "https://alliajagbe.github.io/jobradar/", pretendToBeVisual: true });
+        runScripts: "outside-only", url: "https://example.github.io/jobradar/", pretendToBeVisual: true });
       const w5 = dom5.window;
       w5.fetch = w.fetch; w5.AbortController = w.AbortController;
       Object.defineProperty(w5, "localStorage", { value: w.localStorage });

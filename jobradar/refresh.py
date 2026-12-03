@@ -100,6 +100,7 @@ def run(
     excluded_terms = tuple(
         t.lower() for t in (profile.get("excluded_description_terms") or [])
     )
+    max_years = int(profile.get("max_years_accepted") or 5)
     boards = load_boards(only_source, only_token)
     if limit_boards:
         boards = boards[:limit_boards]
@@ -143,6 +144,7 @@ def run(
                     company_match_cache=company_match_cache,
                     excluded_companies=excluded_companies,
                     excluded_terms=excluded_terms,
+                    max_years=max_years,
                 )
             except SourceError as exc:
                 return board, records, str(exc)
@@ -186,7 +188,7 @@ def run(
 
 def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
            employers, matcher, company_match_cache, excluded_companies=frozenset(),
-           excluded_terms=()) -> dict:
+           excluded_terms=(), max_years=5) -> dict:
     """One posting through stages 2 through 7."""
     drop_reason: str | None = None
 
@@ -233,13 +235,14 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
             drop_reason = f"excluded:{hit.replace(' ', '-')}"
 
     verdict = taxonomy.sponsorship_text_verdict(normalize.sentences(text))
+    # no_sponsor_opt_ok is kept: someone on OPT can take the job today.
     if drop_reason is None and verdict.verdict in (
-        "says_no", "requires_citizenship", "requires_clearance"
+        "says_no", "rejects_opt", "requires_citizenship", "requires_clearance"
     ):
         drop_reason = f"text:{verdict.pattern}"
 
     min_years = taxonomy.min_years_required(text)
-    if drop_reason is None and min_years is not None and min_years >= 6:
+    if drop_reason is None and min_years is not None and min_years > max_years:
         drop_reason = f"experience:{min_years}y"
 
     company = company_raw

@@ -307,26 +307,26 @@ def test_a_single_heading_word_is_kept():
 # ---- the shape the directory actually produces ----
 #
 # The owner's real paste was a single line per person with the address in the
-# middle: "Jordan Avery Lee jordan.lee@example.com HR Data Analyst at
+# middle: "Jordan Avery Ellison jordan.ellison@example.com HR Data Analyst at
 # ABB Americas". The parser read the entire line as somebody's name, which is
 # the worst possible failure here — that name goes into a note they read.
 
-HER_LINE = ("Jordan Avery Lee jordan.lee@example.com "
+PASTED_LINE = ("Jordan Avery Ellison jordan.ellison@example.com "
             "HR Data Analyst at ABB Americas")
 
 
 def test_one_line_per_person_with_the_address_in_the_middle():
-    person = O.parse_paste(HER_LINE)[0]
-    assert person.name == "Jordan Avery Lee"
-    assert person.email == "jordan.lee@example.com"
+    person = O.parse_paste(PASTED_LINE)[0]
+    assert person.name == "Jordan Avery Ellison"
+    assert person.email == "jordan.ellison@example.com"
     assert person.title == "HR Data Analyst"
     assert person.company == "ABB Americas"
 
 
 def test_several_of_those_lines():
-    text = HER_LINE + "\nJane Okafor jane@example.com Senior Analyst at Capital One"
+    text = PASTED_LINE + "\nJane Okafor jane@example.com Senior Analyst at Capital One"
     people = O.parse_paste(text)
-    assert [p.name for p in people] == ["Jordan Avery Lee", "Jane Okafor"]
+    assert [p.name for p in people] == ["Jordan Avery Ellison", "Jane Okafor"]
     assert people[1].company == "Capital One"
 
 
@@ -377,7 +377,7 @@ def test_two_profile_blocks():
 
 def test_a_name_is_never_the_whole_line():
     """The failure that prompted this: everything in one cell, as a name."""
-    for text in [HER_LINE, "Jane Okafor jane@example.com Analyst at Acme"]:
+    for text in [PASTED_LINE, "Jane Okafor jane@example.com Analyst at Acme"]:
         assert "@" not in O.parse_paste(text)[0].name
         assert " at " not in O.parse_paste(text)[0].name
 
@@ -386,8 +386,8 @@ def test_a_name_is_never_the_whole_line():
 
 SHEET = [
     ["First Name", "Last Name", "Job Title", "Company", "Email", "Class of", "status"],
-    ["Jordan", "Avery Lee", "HR Data Analyst", "ABB Americas",
-     "jordan.lee@example.com", "2012", "sent"],
+    ["Jordan", "Avery Ellison", "HR Data Analyst", "ABB Americas",
+     "jordan.ellison@example.com", "2012", "sent"],
     ["Jane", "Okafor", "Senior Data Analyst", "Capital One", "jane@example.com", "2021", ""],
 ]
 
@@ -423,8 +423,8 @@ def test_the_first_name_is_kept_separate():
     """The greeting needs it alone: "Hi Jordan", not the full three names."""
     people = O.rows_to_people(SHEET)
     assert people[0].first_name == "Jordan"
-    assert people[0].last_name == "Avery Lee"
-    assert people[0].name == "Jordan Avery Lee"
+    assert people[0].last_name == "Avery Ellison"
+    assert people[0].name == "Jordan Avery Ellison"
 
 
 def test_a_sheet_records_the_row_for_writing_back():
@@ -447,8 +447,8 @@ def test_every_handled_status_is_respected(status):
 
 def test_the_sheet_status_wins_over_the_ledger(tmp_path):
     """Both are true; the sheet's own column is what she looks at."""
-    O.append_ledger([O.Person(name="Jordan Avery Lee",
-                              email="jordan.lee@example.com", company="ABB Americas")],
+    O.append_ledger([O.Person(name="Jordan Avery Ellison",
+                              email="jordan.ellison@example.com", company="ABB Americas")],
                     batch="earlier")
     people = O.enrich(O.rows_to_people(SHEET))
     assert people[0].skip == "status is sent"
@@ -476,7 +476,7 @@ def test_an_xlsx_reads_the_same_as_a_csv(tmp_path):
 
 def test_a_sheet_with_no_recognisable_header_is_refused(tmp_path):
     """Better than reading the first person as column names."""
-    rows = [["Jordan", "jordan.lee@example.com"], ["Jane", "jane@example.com"]]
+    rows = [["Jordan", "jordan.ellison@example.com"], ["Jane", "jane@example.com"]]
     with pytest.raises(ValueError, match="no recognisable header"):
         O.rows_to_people(rows)
 

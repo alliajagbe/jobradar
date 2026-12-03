@@ -151,7 +151,44 @@ def seniority_reject(title_norm_value: str) -> str | None:
 
 # ---- Sponsorship language ---- #
 
+# A green card holder can take any job a citizen can, short of a clearance, so
+# a posting open to "citizens or permanent residents" excludes exactly the
+# people who need sponsorship or are on OPT. Named separately from the citizens-
+# only pattern so the page can say which it is. Checked first: "must be a U.S.
+# citizen or permanent resident" would otherwise read as citizens only.
+_GREEN_CARD = re.compile(
+    r"(?:citizen\w*|citizenship)\s*(?:,|or|and|/)\s*(?:lawful\s+)?"
+    r"(?:permanent\s+residen\w*|green\s+card)|"
+    r"(?:permanent\s+residen\w*|green\s+card(?:\s+holders?)?)\s*(?:,|or|and|/)\s*"
+    r"(?:u\.?s\.?\s+)?citizen|"
+    r"green\s+card\s+holders?\s+only|"
+    r"only\s+(?:u\.?s\.?\s+)?(?:citizens|green\s+card\s+holders|permanent\s+residents)|"
+    r"permanent\s+(?:u\.?s\.?\s+)?work\s+authori[sz]ation", re.I)
+
+# Equal-opportunity boilerplate names citizens and permanent residents too ("all
+# qualified applicants, including U.S. citizens, permanent residents and
+# refugees, are encouraged to apply"), so the green-card pattern also needs a
+# word that makes it a requirement.
+_REQUIREMENT = re.compile(
+    r"\b(?:required|requirement|requires?|only|must|limited to|restricted to|"
+    r"will be considered|need to be|have to be)\b", re.I)
+
+
+class _AllOf:
+    """Matches when every pattern does; returns the first one's match."""
+
+    def __init__(self, *patterns: re.Pattern):
+        self.patterns = patterns
+
+    def search(self, text: str):
+        first = self.patterns[0].search(text)
+        if first and all(rx.search(text) for rx in self.patterns[1:]):
+            return first
+        return None
+
+
 _CITIZENSHIP = [
+    ("citizen_or_green_card", _AllOf(_GREEN_CARD, _REQUIREMENT)),
     ("citizenship", re.compile(
         r"must be a (?:u\.?s\.?|united states) citizen|"
         r"(?:u\.?s\.?|united states) citizenship (?:is )?(?:required|mandatory)|"
@@ -236,33 +273,74 @@ _NO_SPONSOR = [
         r"no (?:visa |work |immigration )?sponsorship|"
         r"sponsorship (?:is )?(?:not |un)available|"
         r"not eligible for (?:visa |immigration )?sponsorship|"
-        r"does not participate in (?:the )?h-?1b", re.I)),
+        r"does not participate in (?:the )?h-?1b|"
+        r"(?:do(?:es)?|can|will)\s*(?:not|n't)\s+(?:support|accept|offer|consider|process)\s+"
+        r"(?:h-?1b|visa)\s+(?:transfers?|sponsorship)", re.I)),
     # The careful one. See the module docstring. The "without sponsorship" or
     # "now or in the future" clause is REQUIRED; without it this matches the
     # ordinary "must be authorized to work in the United States" that appears
     # on nearly every US posting and is not a disqualifier for an OPT holder.
     ("authorized_without_sponsorship", re.compile(
-        r"authoriz\w+ to work.{0,80}?"
-        r"(?:without (?:the need for |requiring )?sponsorship|"
+        r"(?:authoriz\w+|eligible|permitted|able) to work.{0,80}?"
+        r"(?:without (?:the need for |requiring )?(?:visa |employer |company |immigration )?sponsorship|"
         r"now or in the future|"
         r"currently or in the future)", re.I)),
 ]
 
+# OPT is work authorization the student already holds, so a refusal of OPT is
+# a different statement from a refusal of H-1B sponsorship, and worse: it rules
+# out a student who needs nothing from the employer today. "\bopt\b" keeps
+# "option" and "optimize" out.
+_F1 = r"\b(?:f-?1|opt|cpt|stem\s+opt|stem\s+extension)\b"
+_REJECTS_OPT = [
+    ("rejects_opt", re.compile(
+        r"(?:cannot|can't|can ?not|unable to|will not|won't|do(?:es)? not|don't|doesn't|not able to)"
+        r"\s+(?:\w+\s+){0,3}?(?:hire|consider|accept|employ|support|work with)\b"
+        r"(?:(?!\bbut\b|\bhowever\b).){0,60}?" + _F1 + r"|"
+        r"(?:candidates|applicants|individuals|those|students)\s+(?:on|requiring|with|holding|in)\s+.{0,40}?"
+        + _F1 + r".{0,60}?(?:not\b|ineligible|won't|will not)|"
+        r"not\s+(?:eligible|open)\s+(?:for|to)\s+.{0,30}?" + _F1 + r"|"
+        + _F1 + r"[^.]{0,30}\b(?:is|are)\s+not\s+(?:accepted|eligible|considered|supported)", re.I)),
+]
+
+# "We do not sponsor visas, but OPT candidates are welcome" is a no to H-1B and
+# a yes to someone on OPT today. Read as a flat no, it hid exactly the jobs a
+# new graduate on OPT can take.
+_OPT_WELCOME = re.compile(
+    _F1 + r"[^.]{0,40}\b(?:welcome|accepted|eligible|considered|encouraged)|"
+    r"(?:open to|welcome|accept\w*|consider\w*)[^.]{0,30}" + _F1, re.I)
+
+# A visa word in the same sentence, so "we sponsor community hackathons" is not
+# read as an offer.
+_VISA_WORD = re.compile(
+    r"\b(?:visa|h-?1b|immigration|work authori[sz]ation|green card|e-?3|tn\b|"
+    r"employment authori[sz]ation|work permit)|sponsor(?:ship)?\s+(?:for\s+)?"
+    r"(?:this|the)\s+(?:role|position)", re.I)
+
+# Any negation near the sponsorship words. Checked before a positive is
+# accepted: "we do not support H-1B transfers" matched the transfer branch.
+_NEGATED = re.compile(
+    r"\b(?:not|no|never|unable|cannot|can't|won't|don't|doesn't|isn't|aren't)\b"
+    r"\W+(?:\w+\W+){0,5}?(?:sponsor\w*|h-?1b|transfer\w*|cap-?exempt|support\w*|offer\w*)",
+    re.I)
+
 _AFFIRMATIVE = [
     ("sponsors", re.compile(
-        r"(?:we|will|do) (?:are able to |can )?sponsor|"
-        r"(?:visa |work )?sponsorship (?:is )?(?:available|offered|provided)|"
+        r"(?:we|will|do) (?:are able to |can )?sponsor(?=.*" + _VISA_WORD.pattern + r")|"
+        r"(?:visa |work |h-?1b |immigration )sponsorship (?:is )?(?:available|offered|provided)|"
         r"(?:able|happy|willing) to (?:offer|provide|support).{0,40}sponsorship|"
         r"h-?1b (?:sponsorship|transfer)s?|"
-        r"cap-?exempt|"
-        r"open to (?:opt|cpt|stem opt)|"
         r"we support (?:visa|work) sponsorship", re.I)),
+    # A question mark means somebody is asking, not stating.
+    ("cap_exempt", re.compile(r"cap-?exempt(?![^.]*\?)", re.I)),
 ]
 
 
 @dataclass(frozen=True)
 class TextVerdict:
-    verdict: str            # says_yes | says_no | requires_citizenship | requires_clearance | silent
+    # says_yes | says_no | no_sponsor_opt_ok | rejects_opt | requires_citizenship
+    # | requires_clearance | silent
+    verdict: str
     pattern: str | None
     evidence: str | None    # the matched sentence, verbatim, for the UI
     positive_evidence: str | None = None   # set when signals are mixed
@@ -278,17 +356,26 @@ def sponsorship_text_verdict(sentence_list: list[str]) -> TextVerdict:
     """
     positive: tuple[str, str] | None = None
     negative: tuple[str, str, str] | None = None
+    opt_ok: str | None = None
 
     for sentence in sentence_list:
-        if positive is None:
+        refuses_opt = any(rx.search(sentence) for _, rx in _REJECTS_OPT)
+        if opt_ok is None and not refuses_opt and _OPT_WELCOME.search(sentence):
+            opt_ok = sentence
+        if positive is None and not refuses_opt:
             for name, rx in _AFFIRMATIVE:
-                if rx.search(sentence):
-                    positive = (name, sentence)
-                    break
+                if not rx.search(sentence):
+                    continue
+                # A sentence that negates the sponsorship words is not an offer.
+                if _NEGATED.search(sentence):
+                    continue
+                positive = (name, sentence)
+                break
         if negative is None:
             for verdict, group in (
                 ("requires_citizenship", _CITIZENSHIP),
                 ("requires_clearance", _CLEARANCE),
+                ("rejects_opt", _REJECTS_OPT),
                 ("says_no", _NO_SPONSOR),
             ):
                 # A sentence saying a clearance is NOT required is a reason to
@@ -303,8 +390,11 @@ def sponsorship_text_verdict(sentence_list: list[str]) -> TextVerdict:
                     break
 
     if negative:
-        return TextVerdict(negative[0], negative[1], negative[2],
-                           positive_evidence=positive[1] if positive else None)
+        verdict = negative[0]
+        if verdict == "says_no" and opt_ok:
+            verdict = "no_sponsor_opt_ok"
+        return TextVerdict(verdict, negative[1], negative[2],
+                           positive_evidence=(positive[1] if positive else opt_ok))
     if positive:
         return TextVerdict("says_yes", positive[0], positive[1])
     return TextVerdict("silent", None, None)

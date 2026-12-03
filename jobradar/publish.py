@@ -13,7 +13,6 @@ three near-identical rows.
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 
 from . import config
@@ -109,11 +108,7 @@ def publish(jobs: list[dict], report=None) -> tuple[int, int]:
         encoding="utf-8",
     )
 
-    repo = os.environ.get("GITHUB_REPOSITORY")
-    actions_url = (
-        f"https://github.com/{repo}/actions/workflows/refresh.yml"
-        if repo else config.ACTIONS_URL
-    )
+    actions_url = config.ACTIONS_URL
     meta = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "total": len(cards),

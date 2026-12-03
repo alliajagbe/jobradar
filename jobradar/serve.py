@@ -41,13 +41,13 @@ from . import config
 from .resume import queue as Q
 from .resume.paths import ResumeError, check_slug
 
-PORT = 8777
+PORT = config.HELPER_PORT
 HOST = "127.0.0.1"
 
 # Who may talk to us. The GitHub Pages origin is the point of the whole feature;
 # the localhost entries are for when the helper serves the page itself.
 ALLOWED_ORIGINS = frozenset({
-    "https://alliajagbe.github.io",
+    config.PAGES_ORIGIN,
     f"http://localhost:{PORT}",
     f"http://127.0.0.1:{PORT}",
 })

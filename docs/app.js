@@ -1985,7 +1985,7 @@ function splitRole(blob) {
   return { title: text.slice(0, cut).trim(), company: text.slice(cut + 4).trim() };
 }
 
-/* One line holding a whole person: "Jordan Lee x@y.com HR Data Analyst
+/* One line holding a whole person: "Jordan Ellison x@y.com HR Data Analyst
    at ABB Americas". This is what a directory profile looks like once its
    segments are copied together, and without it the entire line was read as
    somebody's name. The address is the anchor: what precedes it is the name and

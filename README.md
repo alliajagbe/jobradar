@@ -479,7 +479,7 @@ A directory page pastes as whatever that site and that browser agreed on. The
 shapes handled, each from a real paste:
 
 - **One line per person with the address in the middle** —
-  `Jordan Avery Lee jordan.lee@example.com HR Data Analyst at ABB
+  `Jordan Avery Ellison jordan.ellison@example.com HR Data Analyst at ABB
   Americas`. This is what AlumniNetwork gives, and the address is the anchor:
   what precedes it is the name, what follows it is the role.
 - **`Role at Employer` in one cell**, split on the *last* " at ", because the
