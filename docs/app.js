@@ -3184,6 +3184,8 @@ async function showView(which) {
   $("#visa").hidden = which !== "visa";
   $("#viewresume").classList.toggle("on", which === "resume");
   $("#resume").hidden = which !== "resume";
+  // The resume tab is a workspace: full width, its two panes scrolling apart.
+  document.body.classList.toggle("view-resume", which === "resume");
   // The search, the filters and the drawer belong to the jobs view only.
   $("#list").hidden = !jobs;
   $("#jobshead").hidden = !jobs;
@@ -3207,6 +3209,7 @@ async function showView(which) {
     renderVisa();
   } else if (which === "resume") {
     renderResumeTab();
+    applyZoom();
   }
 }
 
@@ -3254,7 +3257,7 @@ function renderResumeTab() {
   jobs.forEach((c) => { const o = el("option", null, `${c.title} · ${c.company}`); o.value = c.id; sel.appendChild(o); });
   sel.value = RESUME.jobId && jobs.some((c) => c.id === RESUME.jobId) ? RESUME.jobId : "";
   $("#r-jd").value = RESUME.jd[RESUME.jobId] || "";
-  $("#r-result").value = RESUME.result[RESUME.jobId] || "";
+  $("#r-result").value = RESUME.result[RESUME.jobId || "_"] || "";
   renderResumeGap();
 }
 
@@ -3343,6 +3346,7 @@ async function renderResumeResult() {
     const res = await JobResume.fit(frame, doc, tokens, css, base, title);
     res.metrics.fontOk = res.fontOk;
     showFindings(JobResume.check(doc, res.metrics, RESUME.text), doc.notes, res.applied);
+    setFitBadge(res.metrics);
   } else {
     const ident = resumeIdentity();
     const title = JobResume.fileStem(ident.name, job, "CoverLetter");
@@ -3353,8 +3357,42 @@ async function renderResumeResult() {
     if (!m.fits) f.unshift({ severity: "hard", rule: "one_page", message: "runs past one page", slot: null });
     if (!ok) f.unshift({ severity: "hard", rule: "font_loaded", message: "the font did not load", slot: null });
     showFindings(f, letter.notes, []);
+    setFitBadge(m);
   }
   $("#r-print").disabled = false;
+  applyZoom();
+}
+
+/* "✓ Fits 1 page", or by how much it does not: the same measure the checks use. */
+function setFitBadge(m) {
+  const b = $("#r-fit");
+  b.hidden = false;
+  if (m.fits) { b.className = "chip strong"; b.textContent = "✓ Fits 1 page"; return; }
+  const lines = Math.max(1, Math.round((m.bottom - JobResume.PAGE_BUDGET) / 13));
+  b.className = "chip explicit_no";
+  b.textContent = "Over by ~" + lines + " line" + (lines === 1 ? "" : "s");
+}
+
+/* Zoom: fitted to the pane until the reader picks a size. Only the preview is
+   scaled; the page inside the frame, and so every measurement, is untouched. */
+let ZOOM = null;
+function applyZoom() {
+  const pane = $("#r-preview");
+  if (!pane) return;
+  let z = ZOOM;
+  if (z == null) {
+    const avail = (pane.clientWidth || 860) - 56;
+    z = Math.max(0.4, Math.min(1, Math.floor((avail / 816) * 20) / 20));
+  }
+  pane.style.setProperty("--zoom", z);
+  $("#r-zoom").textContent = Math.round(z * 100) + "%";
+  $("#r-zoomout").disabled = z <= 0.4;
+  $("#r-zoomin").disabled = z >= 1.5;
+}
+function stepZoom(d) {
+  const cur = parseFloat(getComputedStyle($("#r-preview")).getPropertyValue("--zoom")) || 1;
+  ZOOM = Math.round(Math.max(0.4, Math.min(1.5, cur + d)) * 10) / 10;
+  applyZoom();
 }
 
 /* A letter has no identity of its own: it takes the name and contact line
@@ -3396,6 +3434,10 @@ function wireResume() {
     copy(JobResume.coverPrompt(resumePromptArgs()));
   });
   $("#r-render").addEventListener("click", () => renderResumeResult());
+  $("#r-zoomin").addEventListener("click", () => stepZoom(0.1));
+  $("#r-zoomout").addEventListener("click", () => stepZoom(-0.1));
+  $("#r-zoom").addEventListener("dblclick", () => { ZOOM = null; applyZoom(); });
+  window.addEventListener("resize", () => { if (ZOOM == null && !$("#resume").hidden) applyZoom(); });
   $("#r-print").addEventListener("click", () => {
     const w = $("#r-frame").contentWindow;
     if (w) { w.focus(); w.print(); }

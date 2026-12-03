@@ -719,42 +719,7 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 .complist a { color: var(--accent); }
 
 
-/* ---- tailored resumes ---- */
-.resume { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 28px; padding-top: 16px; align-items: start; }
-.rcontrols { padding: 0; }
-.rcontrols h2 { font-size: 18px; margin: 0 0 4px; }
-.rstep { margin-top: 16px; }
-.rstep h3 { font-size: 13.5px; margin: 0 0 6px; }
-.rstep textarea, .rstep select { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line);
-  border-radius: 6px; background: var(--bg); color: inherit; margin-bottom: 6px; }
-.rbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
-.rgap .tag { display: inline-block; margin: 2px 4px 2px 0; }
-.rgap .tag.have { color: var(--accent); }
-.rgap .tag.miss { color: var(--warn); }
-.rgap a { color: var(--accent); font-size: 13px; }
-.rfindings { margin-top: 10px; font-size: 13px; }
-.rverdict { font-weight: 600; margin: 6px 0; }
-.rverdict.bad { color: var(--bad); } .rverdict.good { color: var(--accent); }
-.rlist { margin: 4px 0 8px 18px; padding: 0; }
-.rlist li { margin: 3px 0; } .rlist li.hard strong { color: var(--bad); }
-.rpreview {
-  position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow: auto;
-  display: flex; flex-direction: column; align-items: center; padding: 20px;
-  background: var(--paper-bg); border: 1px solid var(--line); border-radius: var(--radius);
-}
-/* The paper stays white in dark mode: it is the PDF. Scaled by transform, which
-   leaves the measuring inside the frame untouched. */
-.rpage { width: 816px; height: 1056px; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18);
-  flex: none; transform: scale(.72); transform-origin: top left;
-  margin: 0 calc(816px * -.28) calc(1056px * -.28) 0; display: none; }
-.rpreview.on .rpage { display: block; }
-.rpage iframe { width: 816px; height: 1056px; border: 0; display: block; }
-.rempty { text-align: center; margin-top: 40px; }
 
-@media (max-width: 1040px) {
-  .resume { grid-template-columns: 1fr; overflow: visible; }
-  .rpreview { position: static; max-height: none; padding: 8px; overflow-x: auto; align-items: flex-start; }
-}
 
 /* Form fields across the tabs. */
 .outreachadd input, .outreachadd select, .candsearch input[type="text"], .candsearch #q_topic, .candsearch #q_company, .candopts select,
@@ -990,3 +955,93 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 }
 .schoolbox .schoolform label { display: block; }
 .schoolbox .schoolform input { display: block; width: 100%; margin-top: 6px; }
+
+
+/* ---- resume: a two-pane workspace ---- */
+body.view-resume main { max-width: none; padding: 0; }
+body.view-resume .foot { display: none; }
+.resume {
+  display: grid; grid-template-columns: clamp(340px, 34vw, 584px) minmax(0, 1fr);
+  height: calc(100vh - 65px); padding: 0; gap: 0; align-items: stretch;
+}
+.rcontrols { overflow-y: auto; border-right: 1px solid var(--line); padding: 0; }
+.rintro { padding: 32px 26px 28px; border-bottom: 1px solid var(--line); }
+.rintro h2 { font-size: 21px; font-weight: 600; margin-bottom: 8px; }
+.rintro p { margin: 0; font-size: 15px; line-height: 1.55; }
+.rstep { margin: 0; padding: 28px 26px; border-bottom: 1px solid var(--line); }
+.rstep:last-child { border-bottom: 0; padding-bottom: 48px; }
+.rstep h3 {
+  margin: 0 0 16px; font: 500 13px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim);
+}
+.rstep textarea, .rstep select {
+  display: block; width: 100%; margin: 0 0 12px; padding: 12px 16px; font: 15px/1.55 var(--sans);
+  background: var(--hover); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; resize: vertical;
+}
+.rstep select {
+  appearance: none; -webkit-appearance: none; min-height: 46px; padding-right: 40px; cursor: pointer;
+  background: var(--hover) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717a' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 16px center / 10px 6px;
+}
+.rstep textarea::placeholder { color: var(--ink-mute); }
+.rstep .note { margin-top: 0; }
+.rbtns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
+.rbtns.two .btn { flex: 1 1 200px; min-height: 46px; font-size: 15px; }
+.btn.wide { width: 100%; min-height: 50px; font-size: 15.5px; margin-top: 4px; }
+.rules {
+  margin: 0 0 12px; padding: 14px 16px; font-size: 13.5px; line-height: 1.8; color: var(--ink-dim);
+  background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
+}
+.rgap .tag { display: inline-flex; margin: 2px 4px 2px 0; }
+.rgap .tag.have { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+.rgap .tag.miss { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.rgap a { color: var(--ink); font-size: 13.5px; }
+.rfindings { margin-top: 16px; font-size: 14px; }
+.rfindings:empty { display: none; }
+.rverdict { font-weight: 600; margin: 0 0 8px; }
+.rverdict.bad { color: var(--bad); } .rverdict.good { color: var(--accent); }
+.rlist { margin: 4px 0 10px 18px; padding: 0; }
+.rlist li { margin: 4px 0; color: var(--ink-dim); } .rlist li strong { color: var(--ink); }
+.rlist li.hard strong { color: var(--bad); }
+
+.rstage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.rtoolbar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; min-height: 64px; padding: 10px 24px; white-space: nowrap;
+  border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.rtoolbar .mono.muted { font-size: 14.5px; }
+.rtoolbar .chip { font-size: 14px; min-height: 30px; }
+.zoom { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--hover); }
+.zoom button {
+  width: 34px; height: 36px; border: 0; background: none; color: var(--ink-dim); font: 18px var(--sans); cursor: pointer;
+}
+.zoom button:hover:not(:disabled) { color: var(--ink); }
+.zoom button:disabled { opacity: .35; cursor: default; }
+.zoom output { min-width: 52px; text-align: center; font-size: 14px; font-weight: 400; color: var(--ink); cursor: default; }
+.rhint { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; color: var(--ink-dim); }
+.rhint span { overflow: hidden; text-overflow: ellipsis; }
+.rtoolbar > :not(.rhint) { flex: none; }
+.rtoolbar #r-print { min-height: 42px; font-size: 14.5px; }
+.rpreview {
+  --zoom: 1;
+  flex: 1; min-height: 0; overflow: auto; position: static; max-height: none; padding: 44px 28px 60px;
+  display: flex; flex-direction: column; align-items: safe center; border: 0; border-radius: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+/* The paper stays white in dark mode: it is the PDF. Scaled by transform, which
+   leaves the measuring inside the frame untouched. */
+.rpage {
+  flex: none; width: 816px; height: 1056px; background: #fff; display: none;
+  border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 24px 60px rgba(0,0,0,.35);
+  transform: scale(var(--zoom)); transform-origin: top left;
+  margin: 0 calc(816px * (var(--zoom) - 1)) calc(1056px * (var(--zoom) - 1)) 0;
+}
+.rpreview.on .rpage { display: block; }
+.rpage iframe { width: 816px; height: 1056px; border: 0; display: block; }
+.rempty { margin: auto; max-width: 420px; padding: 0; }
+@media (max-width: 1040px) {
+  .resume { grid-template-columns: 1fr; height: auto; }
+  .rcontrols { border-right: 0; overflow: visible; }
+  .rpreview { min-height: 70vh; align-items: flex-start; }
+  .rhint { display: none; }
+}

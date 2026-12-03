@@ -394,54 +394,76 @@
 
   <section class="resume" id="resume" hidden aria-labelledby="resumetitle">
     <div class="rcontrols">
-      <h2 id="resumetitle">Tailor your resume</h2>
-      <p class="muted">An AI assistant of your choice does the writing. This page gives it
-        the rules, then sets what it wrote in type, checks it, and saves it as a one-page
-        PDF. Your resume stays in this browser.</p>
+      <header class="rintro">
+        <h2 id="resumetitle">Tailor your resume</h2>
+        <p class="muted">An AI assistant of your choice does the writing. This page gives it
+          the rules, sets what it wrote in type, checks it, and saves a one-page PDF ·
+          Stored locally</p>
+      </header>
 
       <section class="rstep">
-        <h3>1. Your resume</h3>
-        <textarea id="r-resume" rows="6" spellcheck="false"
+        <h3><span>01</span> · Source resume</h3>
+        <textarea id="r-resume" rows="5" spellcheck="false" aria-label="Your resume"
           placeholder="Paste your whole resume here as plain text. It is the source of truth: nothing that is not in it may appear in a tailored version."></textarea>
         <p class="note small" id="r-resumenote"></p>
       </section>
 
       <section class="rstep">
-        <h3>2. The job</h3>
+        <h3><span>02</span> · Target job</h3>
         <select id="r-job" aria-label="Which job"></select>
-        <textarea id="r-jd" rows="5" spellcheck="false"
-          placeholder="Paste the full job description from the posting. It makes the check below, and the tailoring, much better."></textarea>
+        <textarea id="r-jd" rows="4" spellcheck="false" aria-label="Job description"
+          placeholder="Paste the full job description from the posting. It makes the check, and the tailoring, much better."></textarea>
         <div id="r-gap" class="rgap"></div>
       </section>
 
       <section class="rstep">
-        <h3>3. Ask your assistant</h3>
-        <div class="rbtns">
-          <button class="btn primary" type="button" id="r-copyresume">Copy resume prompt</button>
+        <h3><span>03</span> · Copy prompt</h3>
+        <div class="rbtns two">
+          <button class="btn primary" type="button" id="r-copyresume">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="9" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3.3c0-.7.6-1.3 1.3-1.3H10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            Copy resume prompt</button>
           <button class="btn" type="button" id="r-copycover">Copy cover letter prompt</button>
         </div>
-        <p class="note small">Paste the prompt into ChatGPT, Claude, Gemini or any other
-          assistant. It carries the house rules: a three-line summary, bullets of at most
-          two lines, five one-word skill groups, no repeated opening verb, and nothing
-          invented.</p>
+        <p class="rules mono">Enforces: 3-line summary · ≤2-line bullets · 5 skill groups ·
+          no repeated verbs · zero fabrication</p>
+        <p class="note small">Paste it into ChatGPT, Claude, Gemini or any other assistant.</p>
       </section>
 
       <section class="rstep">
-        <h3>4. Paste what it wrote</h3>
-        <textarea id="r-result" rows="5" spellcheck="false"
+        <h3><span>04</span> · Assistant output</h3>
+        <textarea id="r-result" rows="5" spellcheck="false" aria-label="The assistant's reply"
           placeholder="Paste the assistant's whole reply here."></textarea>
-        <div class="rbtns">
-          <button class="btn primary" type="button" id="r-render">Set it in type</button>
-          <button class="btn" type="button" id="r-print" disabled>Save as PDF</button>
-        </div>
-        <p class="note small">In the print window choose “Save as PDF”, and turn off
-          headers and footers.</p>
+        <button class="btn primary wide" type="button" id="r-render">Set it in type</button>
         <div id="r-findings" class="rfindings" aria-live="polite"></div>
       </section>
     </div>
-    <div class="rpreview" id="r-preview">
-      <div class="rpage"><iframe id="r-frame" title="Resume preview" tabindex="-1"></iframe></div>
-      <p class="muted rempty" id="r-empty">The tailored page appears here.</p>
+
+    <div class="rstage">
+      <div class="rtoolbar">
+        <span class="mono muted">US Letter · 1 page</span>
+        <span class="chip" id="r-fit" hidden></span>
+        <span class="barspacer"></span>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="r-zoomout" aria-label="Zoom out">−</button>
+          <output id="r-zoom" class="mono">100%</output>
+          <button type="button" id="r-zoomin" aria-label="Zoom in">+</button>
+        </div>
+        <span class="rhint" title="In the print window choose Save as PDF, and turn off headers and footers.">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.3v3.7M8 5v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Turn off browser headers/footers when printing</span></span>
+        <button class="btn" type="button" id="r-print" disabled>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Save as PDF</button>
+      </div>
+      <div class="rpreview" id="r-preview">
+        <div class="rpage"><iframe id="r-frame" title="Resume preview" tabindex="-1"></iframe></div>
+        <div class="emptystate rempty" id="r-empty">
+          <span class="boxicon" aria-hidden="true"><svg class="ico" viewBox="0 0 16 16"><path d="M4 1.8h5.5L12.5 5v9.2H4Z M9.3 1.8V5.2h3.2M6 8.5h4.5M6 11h4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
+          <h3>Your tailored page appears here</h3>
+          <p>Paste your resume, copy the prompt into your assistant, then paste its reply
+            in step 04 and set it in type.</p>
+        </div>
+      </div>
     </div>
   </section>
 
