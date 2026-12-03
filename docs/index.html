@@ -6,6 +6,12 @@
 <title>JobRadar</title>
 <meta name="description" content="Entry-level STEM jobs, matched to you and checked for visa sponsorship history.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+<link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  /* The theme before first paint, so a dark reader never sees a white flash. */
+  try { const t = localStorage.getItem("jobradar.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -14,115 +20,124 @@
     <span class="dot" aria-hidden="true"></span>
     <h1>JobRadar</h1>
   </div>
-  <input id="search" type="search" placeholder="Search title, company, skill" autocomplete="off" spellcheck="false">
-  <div class="views" role="group">
+  <nav class="views" aria-label="Sections">
     <button id="viewjobs" class="on">Jobs</button><button id="viewtracker">Tracker</button><button id="viewoutreach">Outreach</button><button id="viewresume">Resume</button><button id="viewvisa">Visa dates</button>
-  </div>
+  </nav>
   <div class="topmeta">
-    <span id="updated" class="muted">loading</span>
     <span id="helper" class="helperdot owneronly" title="Local helper status" hidden>helper off</span>
-    <a id="refresh" class="btn owneronly" href="#" target="_blank" rel="noopener" hidden>Refresh</a>
+    <span id="trackcount" class="mono countchip">0 tracked</span>
+    <details class="menu" id="menu">
+      <summary class="btn"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8M5 4.5l3-3 3 3M3 8.5v5h10v-5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Export / Import</span></summary>
+      <div class="menupanel" role="menu">
+        <button type="button" role="menuitem" id="export">Export a backup</button>
+        <button type="button" role="menuitem" id="importbtn">Import a backup</button>
+        <button type="button" role="menuitem" id="themebtn">Theme: System</button>
+        <p class="note">A backup holds what you track and who you wrote to. It stays on your device unless you move it.</p>
+      </div>
+    </details>
+    <input type="file" id="importfile" accept="application/json" hidden>
   </div>
 </header>
 
 <div id="banner" class="banner" hidden></div>
 
-<main>
-  <aside class="rail collapsed" id="rail" aria-label="Filters">
-    <section class="you">
-      <div class="railhead">Your search</div>
-      <p id="profilesummary" class="summary"></p>
-      <button class="linkbtn" id="editprofile" type="button">Change your answers</button>
-      <button class="btn railtoggle" id="railtoggle" type="button" aria-expanded="false" aria-controls="rail">Filters</button>
-    </section>
+<div class="jobshead" id="jobshead">
+  <div class="searchrow">
+    <label class="searchbox">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <input id="search" type="search" placeholder="Search title, company, skill…" autocomplete="off" spellcheck="false" aria-label="Search jobs">
+    </label>
+    <button class="btn profilepill" id="editprofile" type="button" title="Change your answers"></button>
+    <button class="btn" id="railtoggle" type="button" aria-expanded="false" aria-controls="rail">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5" cy="4" r="1.6" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/><circle cx="11" cy="8" r="1.6" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/><circle cx="7" cy="12" r="1.6" fill="var(--bg)" stroke="currentColor" stroke-width="1.4"/></svg>
+      Filters</button>
+  </div>
 
-    <section>
-      <div class="railhead" id="fieldhead">Field</div>
-      <div id="fieldchips" class="chips" role="group" aria-labelledby="fieldhead"></div>
-    </section>
-
-    <section>
-      <div class="railhead" id="kindhead">Job type</div>
-      <div id="kindchips" class="chips" role="group" aria-labelledby="kindhead"></div>
-    </section>
-
-    <section>
-      <div class="railhead">Posted within</div>
-      <div class="segmented" id="age" role="group">
-        <button data-v="1">24h</button><button data-v="3" class="on">3d</button>
-        <button data-v="7">7d</button><button data-v="14">14d</button>
-        <button data-v="">Any</button>
+  <div class="filterbar">
+    <details class="pill" data-pill="kind">
+      <summary><span class="pk">Job type:</span> <span class="pv" id="pv-kind">Any</span></summary>
+      <div class="pop"><div id="kindchips" class="chips" role="group" aria-label="Job type"></div></div>
+    </details>
+    <details class="pill" data-pill="field" id="fieldpill">
+      <summary><span class="pk">Field:</span> <span class="pv" id="pv-field">All</span></summary>
+      <div class="pop"><div id="fieldchips" class="chips" role="group" aria-label="Field"></div></div>
+    </details>
+    <details class="pill" data-pill="age">
+      <summary><span class="pk">Posted:</span> <span class="pv mono" id="pv-age">3d</span></summary>
+      <div class="pop">
+        <div class="segmented" id="age" role="group" aria-label="Posted within">
+          <button data-v="1">24h</button><button data-v="3" class="on">3d</button>
+          <button data-v="7">7d</button><button data-v="14">14d</button>
+          <button data-v="">Any</button>
+        </div>
       </div>
-    </section>
-
-    <section>
-      <div class="railhead">Location</div>
-      <div class="checks">
+    </details>
+    <details class="pill" data-pill="loc">
+      <summary><span class="pk">Location:</span> <span class="pv" id="pv-loc">US</span></summary>
+      <div class="pop checks">
         <label id="nearwrap"><input type="checkbox" id="nearonly"> Only my cities</label>
         <label><input type="checkbox" id="remoteonly"> Remote only</label>
       </div>
-    </section>
-
-    <section id="hiddenbox" hidden>
-      <p class="note" id="hiddenline"></p>
-      <button class="linkbtn" id="showhidden" type="button"></button>
-    </section>
-
-    <details class="more" id="morefilters">
-      <summary>More filters</summary>
-
-      <section>
-        <label class="railhead" for="minscore">Minimum match <output id="minscoreout">55</output></label>
-        <input id="minscore" type="range" min="0" max="100" step="5" value="55">
-        <p class="note">How well a job fits your answers, out of 100. Open a job to see why.</p>
-      </section>
-
-      <section id="sponsorbox">
-        <div class="railhead">Sponsorship history</div>
-        <div id="sponsor" class="checks"></div>
-        <p class="note">From the employer's past H-1B filings with the Department of Labor. It is a history, not a promise about this role.</p>
-      </section>
-
-      <section>
-        <div class="railhead">Source</div>
-        <div id="source" class="checks"></div>
-      </section>
-
-      <section>
-        <div class="railhead">Show</div>
-        <div class="checks">
-          <label><input type="checkbox" id="trackedonly"> Saved and applied only</label>
-          <label><input type="checkbox" id="showclosed"> Closed postings</label>
-          <label><input type="checkbox" id="showdropped"> Filtered out <span id="dropcount" class="muted"></span></label>
-        </div>
-      </section>
-
-      <section class="addbox">
-        <div class="railhead">Add a job by link</div>
-        <form id="addform" autocomplete="off">
-          <input id="addurl" type="url" placeholder="Paste a posting link" spellcheck="false" aria-label="Posting link">
-          <button class="btn" type="submit">Add</button>
-        </form>
-        <p class="note" id="addnote">Saved in this browser, so you can track a job
-          you found somewhere else.</p>
-      </section>
     </details>
+    <label class="switch" id="everifywrap" hidden><span>E-Verify only</span><input type="checkbox" role="switch" id="everifyonly"><i aria-hidden="true"></i></label>
+    <label class="switch" id="sponsorwrap" hidden><span>Sponsors only</span><input type="checkbox" role="switch" id="sponsoronly"><i aria-hidden="true"></i></label>
+    <span class="barspacer"></span>
+    <span class="barmeta mono"><span id="updated">loading</span><a id="refresh" class="refreshlink owneronly" href="#" target="_blank" rel="noopener" hidden>
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Refresh</a></span>
+    <label class="sortsel"><span class="pk">Sort:</span>
+      <select id="sort" aria-label="Sort jobs"><option value="new">Most recent</option><option value="match">Best match</option></select></label>
+  </div>
 
-    <section class="railfoot">
-      <button class="btn ghost" id="reset">Reset filters</button>
-      <div class="trackline">
-        <span id="trackcount">0 tracked</span>
-        <button class="linkbtn" id="export">Export</button>
-        <button class="linkbtn" id="importbtn">Import</button>
-        <input type="file" id="importfile" accept="application/json" hidden>
+  <aside class="panel collapsed" id="rail" aria-label="More filters">
+    <section class="you">
+      <div class="railhead">Your search</div>
+      <p id="profilesummary" class="summary"></p>
+      <div id="hiddenbox" hidden>
+        <p class="note" id="hiddenline"></p>
+        <button class="linkbtn" id="showhidden" type="button"></button>
       </div>
-      <p class="note">Your answers and what you apply to are stored in this browser only. They never leave your device.</p>
-      <p class="note legal">Visa information here is general and can change. It is
-        not legal advice: confirm anything that matters with your school's DSO or an
-        immigration attorney.</p>
+    </section>
+
+    <section>
+      <label class="railhead" for="minscore">Minimum match <output id="minscoreout" class="mono">55</output></label>
+      <input id="minscore" type="range" min="0" max="100" step="5" value="55">
+      <p class="note">How well a job fits your answers, out of 100. Open a job to see why.</p>
+    </section>
+
+    <section id="sponsorbox">
+      <div class="railhead">Sponsorship history</div>
+      <div id="sponsor" class="checks"></div>
+      <p class="note">From the employer's past H-1B filings with the Department of Labor. It is a history, not a promise about this role.</p>
+    </section>
+
+    <section>
+      <div class="railhead">Source</div>
+      <div id="source" class="checks"></div>
+    </section>
+
+    <section>
+      <div class="railhead">Show</div>
+      <div class="checks">
+        <label><input type="checkbox" id="trackedonly"> Saved and applied only</label>
+        <label><input type="checkbox" id="showclosed"> Closed postings</label>
+        <label><input type="checkbox" id="showdropped"> Filtered out <span id="dropcount" class="muted"></span></label>
+      </div>
+    </section>
+
+    <section class="addbox">
+      <div class="railhead">Add a job by link</div>
+      <form id="addform" autocomplete="off">
+        <input id="addurl" type="url" placeholder="Paste a posting link" spellcheck="false" aria-label="Posting link">
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <p class="note" id="addnote">Saved in this browser, so you can track a job
+        you found somewhere else.</p>
+      <button class="btn" id="reset" type="button">Reset filters</button>
     </section>
   </aside>
+</div>
 
+<main>
   <section class="list" id="list" tabindex="-1" aria-label="Job results"></section>
 
   <section class="tracker" id="tracker" hidden>
@@ -403,19 +418,35 @@
     </div>
   </section>
 
-  <aside class="detail" id="detail">
-    <div class="empty">
-      <p>Select a job to see how well it fits you, and why.</p>
-      <p class="muted"><kbd>j</kbd> <kbd>k</kbd> to move, <kbd>a</kbd> applied, <kbd>?</kbd> for all keys.</p>
-    </div>
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="Job details" aria-hidden="true">
+    <button class="drawerclose" id="drawerclose" type="button" aria-label="Close details">×</button>
+    <div class="detail" id="detail"></div>
   </aside>
 </main>
+
+<footer class="foot">
+  <button class="linkbtn" id="aboutbtn" type="button">Local storage privacy &amp; visa disclaimer</button>
+</footer>
+
+<dialog id="about" aria-labelledby="abouttitle">
+  <h2 id="abouttitle">Privacy and visa information</h2>
+  <p>Your answers, what you track, your resume and the people you write to are stored in
+    this browser only. Nothing is sent to a server; there is no account.</p>
+  <p class="note legal">Visa information here is general and can change. It is
+    not legal advice: confirm anything that matters with your school's DSO or an
+    immigration attorney.</p>
+  <p class="note">Sponsorship history comes from the Department of Labor's public H-1B and
+    PERM disclosure data. It is a history, not a promise about any role.</p>
+  <button class="btn" id="aboutclose" type="button">Close</button>
+</dialog>
 
 <dialog id="help">
   <h2>Keyboard</h2>
   <dl>
     <dt><kbd>j</kbd> / <kbd>k</kbd></dt><dd>Next and previous role</dd>
-    <dt><kbd>Enter</kbd></dt><dd>Open the posting in a new tab</dd>
+    <dt><kbd>Enter</kbd></dt><dd>Open the job's details</dd>
+    <dt><kbd>o</kbd></dt><dd>Open the posting in a new tab</dd>
     <dt><kbd>a</kbd></dt><dd>Mark applied</dd>
     <dt><kbd>s</kbd></dt><dd>Mark interested</dd>
     <dt><kbd>x</kbd></dt><dd>Dismiss</dd>

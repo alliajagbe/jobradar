@@ -536,7 +536,9 @@ const state = {
   q: "", minscore: 55, age: "3", sponsor: new Set(), source: new Set(),
   remoteonly: false, trackedonly: false, showclosed: false, showdropped: false,
   fields: new Set(), kinds: new Set(), nearonly: false, showhidden: false,
+  everify: false, sponsoronly: false, sort: "new",
 };
+const TOGGLES = ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "showhidden", "everify", "sponsoronly"];
 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
@@ -547,8 +549,8 @@ function readHash() {
   if (p.has("src")) state.source = new Set(p.get("src").split(",").filter(Boolean));
   if (p.has("f")) state.fields = new Set(p.get("f").split(",").filter(Boolean));
   if (p.has("k")) state.kinds = new Set(p.get("k").split(",").filter(Boolean));
-  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "showhidden"])
-    if (p.has(k)) state[k] = p.get(k) === "1";
+  for (const k of TOGGLES) if (p.has(k)) state[k] = p.get(k) === "1";
+  if (p.get("sort") === "match") state.sort = "match";
 }
 function writeHash() {
   const p = new URLSearchParams();
@@ -559,8 +561,8 @@ function writeHash() {
   if (state.source.size) p.set("src", [...state.source].join(","));
   if (state.fields.size) p.set("f", [...state.fields].join(","));
   if (state.kinds.size) p.set("k", [...state.kinds].join(","));
-  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "showhidden"])
-    if (state[k]) p.set(k, "1");
+  for (const k of TOGGLES) if (state[k]) p.set(k, "1");
+  if (state.sort !== "new") p.set("sort", state.sort);
   history.replaceState(null, "", p.toString() ? "#" + p : location.pathname);
 }
 
@@ -589,6 +591,8 @@ function matches(card) {
   if (state.sponsor.size && !card.added && !state.sponsor.has((card.sponsorship || {}).signal)) return false;
   if (state.source.size && !card.added && !state.source.has(card.source)) return false;
   if (state.remoteonly && !card.is_remote) return false;
+  if (state.everify && !card.added && !card.everify) return false;
+  if (state.sponsoronly && !card.added && !SPONSOR_YES.has((card.sponsorship || {}).signal)) return false;
   if (state.trackedonly && !tracker[card.dedupe_key]) return false;
   if (state.q) {
     const hay = [card.title, card.company, (card.matched_skills || []).join(" "),
@@ -604,6 +608,12 @@ function matches(card) {
    posted_at sorts last rather than first, since an empty string would otherwise
    win a descending comparison. Sorted here as well as in publish.py so the
    order is right on the next reload rather than after the next refresh. */
+const SPONSOR_YES = new Set(["strong", "some", "says_yes"]);
+/* Best match: score first, newest breaking ties. */
+function byMatch(a, b) {
+  const d = (b.score ?? -1) - (a.score ?? -1);
+  return d || byNewest(a, b);
+}
 function byNewest(a, b) {
   const ta = a.posted_at || "", tb = b.posted_at || "";
   if (ta !== tb) return ta < tb ? 1 : -1;
@@ -612,7 +622,8 @@ function byNewest(a, b) {
 
 /* ---- rendering ---- */
 function render() {
-  VIEW = CARDS.filter(matches).sort(byNewest);
+  VIEW = CARDS.filter(matches).sort(state.sort === "match" ? byMatch : byNewest);
+  renderFilterPills();
   const list = $("#list");
   list.textContent = "";
 
@@ -643,26 +654,45 @@ function render() {
   if (selected >= 0) highlight();
 }
 
+/* Two letters for the company's monogram: the first two words' initials, or
+   the first two letters of a one-word name. */
+function monogram(name) {
+  const words = String(name || "?").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+}
+
+function ageText(card) {
+  const a = ageDays(card);
+  if (a === null) return "";
+  return a === 0 ? "today" : a < 7 ? a + "d ago" : a < 60 ? Math.floor(a / 7) + "w ago" : Math.floor(a / 30) + "mo ago";
+}
+
 function cardNode(card, i) {
   const node = el("article", "card" + (card.status !== "open" ? " is-dropped" : ""));
   node.dataset.i = i;
 
-  const score = el("div", "score" + (card.score == null || card.score < 55 ? " low" : ""),
-                   card.score == null ? "+" : card.score);
-  node.appendChild(score);
+  const top = el("div", "cardtop");
+  top.appendChild(el("span", "mono avatar", monogram(card.company)));
+  const who = el("div", "cardwho");
+  who.appendChild(el("div", "cardco", card.company));
+  who.appendChild(el("div", "cardsub mono", [card.locations[0] || (card.is_remote ? "Remote" : "Location not stated"), ageText(card)]
+    .filter(Boolean).join(" · ")));
+  top.appendChild(who);
+  top.appendChild(statusPill(card));
+  node.appendChild(top);
 
-  const main = el("div", "cardmain");
-  main.appendChild(el("div", "cardtitle", card.title));
+  node.appendChild(el("h3", "cardtitle", card.title));
 
-  const sub = el("div", "cardsub");
-  sub.appendChild(el("span", null, card.company));
-  sub.appendChild(el("span", null, card.locations[0] || (card.is_remote ? "Remote" : "Location not stated")));
-  const a = ageDays(card);
-  if (a !== null) sub.appendChild(el("span", null, a === 0 ? "today" : a + "d ago"));
+  // In place of a salary (no source publishes one reliably): the job type,
+  // where it is done, and how well it fits this reader.
+  const meta = [KIND_LABELS[card.kind || "full-time"] || card.kind, card.is_remote ? "Remote" : (card.locations || []).length ? "On-site" : ""];
+  if (card.score != null && !card.added) meta.push(card.score + " match");
+  node.appendChild(el("div", "cardmeta mono", meta.filter(Boolean).join(" · ")));
 
-  // At most three labels, in this order: the sponsorship history if the
-  // reader needs it, "no lottery" for a likely cap-exempt employer, the job
-  // type if it is not ordinary full-time, and any requirement.
+  // At most three labels, all of them facts about this job: the sponsorship
+  // history if the reader needs it, "no lottery" for a likely cap-exempt
+  // employer, E-Verify when the posting says so, and any requirement.
   const labels = [];
   const needs = JobScore.needsSponsorship(PROFILE);
   if (card.sponsorship && needs) labels.push(sponsorChip(card.sponsorship));
@@ -671,59 +701,69 @@ function cardNode(card, i) {
     c.title = "Likely cap-exempt: it files as a university, and universities can hire on H-1B all year without the lottery.";
     labels.push(c);
   }
-  if (card.kind && card.kind !== "full-time") labels.push(el("span", "chip kind", KIND_LABELS[card.kind] || card.kind));
+  if (card.everify && PROFILE.sponsorship === "f1") {
+    const c = el("span", "chip strong", "✓ E-Verify");
+    c.title = "The posting says the employer uses E-Verify, which STEM OPT requires.";
+    labels.push(c);
+  }
   const req = JobProfile.requirementLabels(card)[0];
   if (req) labels.push(el("span", "chip req" + (JobProfile.hiddenReason(card, PROFILE) ? " hidden" : ""), req));
-  labels.slice(0, 3).forEach((n) => sub.appendChild(n));
-  if (card.added) sub.appendChild(el("span", "chip mine", "added by you"));
+  if (labels.length) {
+    const strip = el("div", "badges");
+    labels.slice(0, 3).forEach((n) => strip.appendChild(n));
+    node.appendChild(strip);
+  }
+
+  const foot = el("div", "cardfoot");
+  const tags = el("div", "cardtags");
+  const t = tracker[card.dedupe_key] || {};
+  if (card.added) tags.appendChild(el("span", "tag", "Added by you"));
+  if (t.note) tags.appendChild(el("span", "tag", "Notes"));
   const qs = QUEUE_STATUS[card.dedupe_key];
-  if (qs) sub.appendChild(el("span", "chip q-" + qs.status, "resume " + qs.status));
+  if (qs) tags.appendChild(el("span", "chip q-" + qs.status, "resume " + qs.status));
+  if (card.status === "dropped") tags.appendChild(el("span", "tag", "filtered: " + (card.drop_reason || "")));
+  if (card.status === "closed") tags.appendChild(el("span", "tag", "closed"));
+  foot.appendChild(tags);
+  const acts = el("div", "cardacts");
+  const tail = el("button", "btn", "Tailor Resume");
+  tail.type = "button";
+  tail.addEventListener("click", (e) => { e.stopPropagation(); tailorFor(card); });
+  const view = el("button", "btn primary", "View Details");
+  view.type = "button";
+  view.addEventListener("click", (e) => { e.stopPropagation(); openDetail(i); });
+  acts.appendChild(tail); acts.appendChild(view);
+  foot.appendChild(acts);
+  node.appendChild(foot);
 
-  const t = tracker[card.dedupe_key];
-  if (t && t.status) sub.appendChild(el("span", "chip " + (t.status === "applied" ? "applied" : "state"), t.status));
-  if (card.status === "dropped") sub.appendChild(el("span", "chip state", "filtered: " + (card.drop_reason || "")));
-  if (card.status === "closed") sub.appendChild(el("span", "chip state", "closed"));
-  main.appendChild(sub);
-
-  if (card.matched_skills && card.matched_skills.length)
-    main.appendChild(el("div", "cardskills", card.matched_skills.slice(0, 9).join(" · ")));
-
-  node.appendChild(main);
-  if (!card.added) node.appendChild(quickActions(card));
-  node.addEventListener("click", () => {
-    select(i);
-    // On a phone the detail is below the list: take the reader to it.
-    if (window.matchMedia && window.matchMedia("(max-width: 1040px)").matches) {
-      const d = $("#detail");
-      if (d && d.scrollIntoView) d.scrollIntoView({ block: "start" });
-    }
-  });
+  node.addEventListener("click", () => openDetail(i));
   return node;
 }
 
 const KIND_LABELS = Object.fromEntries(JobProfile.KINDS);
+const STATUS_LABELS = { "": "Status", interested: "Interested", applied: "Applied", interviewing: "Interviewing",
+                        offer: "Offer", rejected: "Rejected", dismissed: "Hidden" };
 
-/* Save, Applied, Hide: the three things anyone does with a job, one tap each,
-   without opening it. */
-function quickActions(card) {
-  const box = el("div", "qa");
-  const current = (tracker[card.dedupe_key] || {}).status;
-  [["interested", "Save"], ["applied", "Applied"], ["dismissed", "Hide"]].forEach(([status, label]) => {
-    const b = el("button", "qabtn" + (current === status ? " on" : ""), label);
-    b.type = "button";
-    b.setAttribute("aria-pressed", current === status ? "true" : "false");
-    b.title = { interested: "Save it to your tracker", applied: "Mark that you applied",
-                dismissed: "Hide it from this list" }[status];
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      track(card.dedupe_key, { status: current === status ? null : status, title: card.title,
-                               company: card.company, url: card.url });
-      render();
-      renderTrackCount();
-    });
-    box.appendChild(b);
+/* Where the reader is with this job, in one pill: the tracker's own statuses.
+   "Hidden" is the old Hide button: the job leaves the list. */
+function statusPill(card) {
+  const current = (tracker[card.dedupe_key] || {}).status || "";
+  const sel = el("select", "statuspill s-" + (current || "none"));
+  sel.setAttribute("aria-label", "Your status for " + card.title);
+  ["", ...STATUSES].forEach((st) => {
+    const o = el("option", null, STATUS_LABELS[st] || st);
+    o.value = st;
+    sel.appendChild(o);
   });
-  return box;
+  sel.value = current;
+  sel.addEventListener("click", (e) => e.stopPropagation());
+  sel.addEventListener("change", (e) => {
+    e.stopPropagation();
+    track(card.dedupe_key, { status: sel.value || null, title: card.title, company: card.company, url: card.url });
+    render();
+    renderTrackCount();
+    if (drawerOpen() && VIEW[selected]) renderDetail(VIEW[selected]);
+  });
+  return sel;
 }
 
 function nearMe(card) {
@@ -800,7 +840,50 @@ function select(i) {
   highlight();
   renderDetail(VIEW[i]);
   const node = $(`.card[data-i="${i}"]`);
-  if (node) node.scrollIntoView({ block: "nearest" });
+  if (node && node.scrollIntoView) node.scrollIntoView({ block: "nearest" });
+}
+
+/* The detail opens as a sheet over the feed. Focus goes in, stays in, and
+   returns to the card it came from. */
+let DRAWER_FROM = null;
+const drawerOpen = () => $("#drawer").classList.contains("open");
+function openDetail(i) {
+  if (!VIEW[i]) return;
+  if (!drawerOpen()) DRAWER_FROM = document.activeElement;
+  select(i);
+  $("#drawer").classList.add("open");
+  $("#drawer").setAttribute("aria-hidden", "false");
+  $("#scrim").hidden = false;
+  document.body.classList.add("drawer-on");
+  const close = $("#drawerclose");
+  if (close && close.focus) close.focus();
+}
+function closeDetail() {
+  if (!drawerOpen()) return;
+  $("#drawer").classList.remove("open");
+  $("#drawer").setAttribute("aria-hidden", "true");
+  $("#scrim").hidden = true;
+  document.body.classList.remove("drawer-on");
+  const back = $(`.card[data-i="${selected}"]`) || DRAWER_FROM;
+  if (back && back.focus) back.focus();
+}
+function trapDrawer(e) {
+  if (e.key !== "Tab" || !drawerOpen()) return;
+  const f = [...$("#drawer").querySelectorAll("a[href], button, input, select, textarea")].filter((n) => !n.disabled && !n.hidden);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+/* The pills say what each filter is set to, so the bar reads as a sentence. */
+function renderFilterPills() {
+  const set = (id, text) => { const n = $(id); if (n) n.textContent = text; };
+  const names = (group, labels, none) => state[group].size ? [...state[group]].map((v) => labels[v] || v).join(", ") : none;
+  set("#pv-kind", names("kinds", KIND_LABELS, "Any"));
+  set("#pv-field", names("fields", FIELD_LABELS, "All"));
+  set("#pv-age", state.age === "1" ? "24h" : state.age ? state.age + "d" : "Any");
+  set("#pv-loc", [state.nearonly && "My cities", state.remoteonly && "Remote"].filter(Boolean).join(" / ") || "US");
 }
 function highlight() {
   document.querySelectorAll(".card.sel").forEach((n) => n.classList.remove("sel"));
@@ -1021,6 +1104,7 @@ function renderDetail(card) {
       saveAdded();
       CARDS = CARDS.filter((c) => c.id !== card.id);
       $("#detail").textContent = "";
+      closeDetail();
       render();
     });
     tailor.appendChild(remove);
@@ -1086,16 +1170,36 @@ function wire() {
     document.querySelectorAll("#age button").forEach((n) => n.classList.toggle("on", n === b));
     render();
   });
-  ["remoteonly", "trackedonly", "nearonly"].forEach((k) => {
+  ["remoteonly", "trackedonly", "nearonly", "sponsoronly"].forEach((k) => {
     $("#" + k).addEventListener("change", (e) => { state[k] = e.target.checked; render(); });
   });
+  $("#everifyonly").addEventListener("change", (e) => { state.everify = e.target.checked; render(); });
+  $("#sort").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+  // One pill open at a time, and a click elsewhere closes it.
+  const pills = [...document.querySelectorAll("details.pill, details.menu")];
+  pills.forEach((d) => d.addEventListener("toggle", () => {
+    if (d.open) pills.forEach((o) => { if (o !== d) o.open = false; });
+  }));
+  document.addEventListener("click", (e) => {
+    pills.forEach((d) => { if (d.open && !d.contains(e.target)) d.open = false; });
+  });
+  document.querySelectorAll(".menupanel button").forEach((b) => b.addEventListener("click", () => { $("#menu").open = false; }));
+  $("#themebtn").addEventListener("click", () => {
+    const order = ["system", "light", "dark"];
+    applyTheme(order[(order.indexOf(themeChoice()) + 1) % order.length]);
+  });
+  const about = $("#about");
+  $("#aboutbtn").addEventListener("click", () => about.showModal());
+  $("#aboutclose").addEventListener("click", () => about.close());
+  $("#drawerclose").addEventListener("click", () => closeDetail());
+  $("#scrim").addEventListener("click", () => closeDetail());
   $("#showhidden").addEventListener("click", () => { state.showhidden = !state.showhidden; render(); });
   $("#editprofile").addEventListener("click", () => openOnboarding());
-  // On a phone the rail folds to the reader's summary, so the jobs come first.
+  // The less-used filters fold under the bar until asked for.
   $("#railtoggle").addEventListener("click", () => {
     const open = $("#rail").classList.toggle("collapsed") === false;
     $("#railtoggle").setAttribute("aria-expanded", open ? "true" : "false");
-    $("#railtoggle").textContent = open ? "Done" : "Filters";
+    $("#railtoggle").classList.toggle("on", open);
   });
   // Filtered and closed cards live in a second file, fetched the first time
   // somebody asks to see them. They outnumber open roles about five to one.
@@ -1129,7 +1233,7 @@ function wire() {
     $("#addnote").textContent = "Added. Open it to save it or mark it applied.";
     render();
     const i = VIEW.findIndex((c) => c.url === url);
-    if (i >= 0) select(i);
+    if (i >= 0) openDetail(i);
   });
 
   $("#viewjobs").addEventListener("click", () => showView("jobs"));
@@ -1414,13 +1518,19 @@ function wire() {
     // silently marked the job SELECTED IN THE JOBS VIEW as applied, which is
     // not even the row you were looking at. The outreach stage dropdowns have
     // the same shape, so this is one guard for both.
+    trapDrawer(e);
+    if (e.key === "Escape" && drawerOpen()) { e.preventDefault(); closeDetail(); return; }
     if (t && typeof t.matches === "function" && t.matches("input, textarea, select")) {
       if (e.key === "Escape") t.blur();
       return;
     }
+    // Buttons take Enter themselves; the shortcuts are for the feed.
+    if (e.key === "Enter" && t && typeof t.matches === "function" && t.matches("button, a, summary")) return;
+    if ($("#list").hidden) return;
     if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); select(Math.min(selected + 1, VIEW.length - 1)); }
     else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); select(Math.max(selected - 1, 0)); }
-    else if (e.key === "Enter" && VIEW[selected]) window.open(VIEW[selected].url, "_blank", "noopener");
+    else if (e.key === "Enter" && VIEW[selected]) openDetail(selected);
+    else if (e.key === "o" && VIEW[selected]) window.open(VIEW[selected].url, "_blank", "noopener");
     else if (e.key === "/") { e.preventDefault(); $("#search").focus(); }
     else if (e.key === "?") help.showModal();
     else if (e.key === "Escape") help.close();
@@ -1430,9 +1540,22 @@ function wire() {
         status: map[e.key], title: VIEW[selected].title,
         company: VIEW[selected].company, url: VIEW[selected].url,
       });
-      renderDetail(VIEW[selected]); render();
+      renderDetail(VIEW[selected]); render(); renderTrackCount();
     }
   });
+}
+
+/* ---- theme: the system's, or the reader's choice ---- */
+const THEME_KEY = "jobradar.theme";
+function themeChoice() {
+  try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : "system"; }
+  catch { return "system"; }
+}
+function applyTheme(choice) {
+  try { choice === "system" ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, choice); } catch { /* private mode */ }
+  if (choice === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
+  $("#themebtn").textContent = "Theme: " + choice.charAt(0).toUpperCase() + choice.slice(1);
 }
 
 async function loadFiltered() {
@@ -2985,11 +3108,10 @@ async function showView(which) {
   $("#visa").hidden = which !== "visa";
   $("#viewresume").classList.toggle("on", which === "resume");
   $("#resume").hidden = which !== "resume";
-  // The rail and the detail pane belong to the jobs view only; both table
-  // views take the full width.
+  // The search, the filters and the drawer belong to the jobs view only.
   $("#list").hidden = !jobs;
-  $("#detail").hidden = !jobs;
-  $("#rail").hidden = !jobs;
+  $("#jobshead").hidden = !jobs;
+  if (!jobs) closeDetail();
   $("#tracker").hidden = which !== "tracker";
   $("#outreach").hidden = which !== "outreach";
   if (which === "tracker") {
@@ -3437,15 +3559,35 @@ function renderRail() {
   const present = new Set(CARDS.map((c) => c.field || "data"));
   const fields = (PROFILE.fields.length ? PROFILE.fields : [...present]).filter((f) => present.has(f));
   buildChips("fieldchips", "fields", fields.map((f) => [f, FIELD_LABELS[f] || f]));
-  $("#fieldchips").closest("section").hidden = fields.length < 2;
+  $("#fieldpill").hidden = fields.length < 2;
   buildChips("kindchips", "kinds", JobProfile.KINDS.filter(([k]) => PROFILE.kinds.includes(k)));
   $("#profilesummary").textContent = JobProfile.summary(PROFILE, FIELD_LABELS);
-  $("#editprofile").textContent = JobProfile.isComplete(PROFILE) ? "Change your answers" : "Set up your search";
+  renderProfilePill();
   $("#nearwrap").hidden = !PROFILE.cities.length;
   $("#sponsorbox").hidden = !JobScore.needsSponsorship(PROFILE);
+  // E-Verify only once some posting in the feed mentions it; until then the
+  // switch that matters to a sponsored reader is "has sponsored before".
+  const hasEverify = CARDS.some((c) => c.everify);
+  $("#everifywrap").hidden = !(hasEverify && PROFILE.sponsorship === "f1");
+  $("#sponsorwrap").hidden = !$("#everifywrap").hidden || !JobScore.needsSponsorship(PROFILE);
+  if ($("#everifywrap").hidden && state.everify) { state.everify = false; $("#everifyonly").checked = false; }
+  if ($("#sponsorwrap").hidden && state.sponsoronly) { state.sponsoronly = false; $("#sponsoronly").checked = false; }
   $("#viewvisa").hidden = !JobScore.needsSponsorship(PROFILE);
   if (!$("#visa").hidden) renderVisa();
   renderCounts();
+}
+
+/* "F-1 · Data · US · Edit": the reader's three answers, short. */
+function renderProfilePill() {
+  const b = $("#editprofile");
+  b.textContent = "";
+  if (!JobProfile.isComplete(PROFILE)) { b.appendChild(el("strong", null, "Set up your search")); return; }
+  const who = { citizen: "Citizen", f1: "F-1", other_visa: "Visa" }[PROFILE.sponsorship] || "";
+  const f = PROFILE.fields.map((x) => FIELD_LABELS[x] || x.charAt(0).toUpperCase() + x.slice(1));
+  const field = f.length ? String(f[0]).split(/[ ,/&]/)[0] + (f.length > 1 ? " +" + (f.length - 1) : "") : "";
+  const where = PROFILE.cities.length ? PROFILE.cities[0] + (PROFILE.cities.length > 1 ? " +" + (PROFILE.cities.length - 1) : "") : "US";
+  [who, field, where].filter(Boolean).forEach((t) => { b.appendChild(el("span", "mono", t)); b.appendChild(el("span", "sep", "·")); });
+  b.appendChild(el("strong", null, "Edit"));
 }
 
 function renderHiddenLine() {
@@ -3608,7 +3750,9 @@ async function boot() {
   $("#minscore").value = state.minscore;
   $("#minscoreout").textContent = state.minscore;
   $("#search").value = state.q;
-  ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly"].forEach((k) => { $("#" + k).checked = state[k]; });
+  ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "sponsoronly"].forEach((k) => { $("#" + k).checked = state[k]; });
+  $("#everifyonly").checked = state.everify;
+  $("#sort").value = state.sort;
   document.querySelectorAll("#age button").forEach((n) => n.classList.toggle("on", n.dataset.v === state.age));
 
   try {
@@ -3639,6 +3783,7 @@ async function boot() {
   buildChecks("sponsor", ["strong", "says_yes", "some", "never_filed", "unknown", "explicit_no"], SPONSOR_LABELS);
   buildChecks("source", META.sources || []);
   wire();
+  applyTheme(themeChoice());
   wireOnboarding();
   wireVisa();
   wireSchool();
@@ -3651,7 +3796,8 @@ async function boot() {
     const when = mins < 60 ? mins + "m ago"
       : mins < 1440 ? Math.floor(mins / 60) + "h ago"
       : Math.floor(mins / 1440) + "d ago";
-    $("#updated").textContent = META.open + " open · updated " + when;
+    $("#updated").textContent = (META.open || 0).toLocaleString("en-US") + " open · " + when;
+    $("#updated").title = "Updated " + when;
   }
   const refreshBtn = $("#refresh");
   if (META.actions_url) refreshBtn.href = META.actions_url;

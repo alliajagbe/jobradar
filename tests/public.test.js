@@ -141,8 +141,10 @@ test("Hide removes a job from the list, and Saved keeps it findable", async () =
   const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
   assert.ok(!p.$("#onboard").open, "a returning reader is not asked again");
   const first = p.titles()[0];
-  const hide = [...p.w.document.querySelectorAll("#list .card")[0].querySelectorAll(".qabtn")].find((b) => b.textContent === "Hide");
-  hide.click();
+  const pill = p.w.document.querySelector("#list .card .statuspill");
+  assert.ok([...pill.options].some((o) => o.value === "dismissed" && o.textContent === "Hidden"));
+  pill.value = "dismissed";
+  pill.dispatchEvent(new p.w.Event("change"));
   assert.ok(!p.titles().includes(first));
   p.$("#trackedonly").click();
   assert.ok(p.titles().includes(first));
@@ -259,4 +261,48 @@ test("companies from saved jobs are offered, a likely cap-exempt one first", asy
   await p.settle();
   const chips = [...p.w.document.querySelectorAll("#compsaved .chipbtn")].map((b) => b.textContent);
   assert.deepStrictEqual(chips, ["Co 7", "Co 4"]);
+});
+
+test("the redesign: sort, the switches, the theme and the disclaimer", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["data", "software", "science"] }) });
+  const d = p.w.document;
+  // Best match sorts by score; the choice is kept in the address.
+  const scores = () => [...d.querySelectorAll("#list .cardmeta")].map((n) => +(n.textContent.match(/(\d+) match/) || [0, -1])[1]);
+  p.$("#sort").value = "match";
+  p.$("#sort").dispatchEvent(new p.w.Event("change"));
+  assert.ok(scores().every((v, i, a) => i === 0 || a[i - 1] >= v));
+  assert.match(p.w.location.hash, /sort=match/);
+  // A posting that mentions E-Verify is in this feed, so an F-1 reader gets
+  // the E-Verify switch instead of "Sponsors only", and it keeps only that job.
+  assert.ok(!p.$("#everifywrap").hidden && p.$("#sponsorwrap").hidden);
+  p.$("#everifyonly").click();
+  assert.deepStrictEqual(p.titles(), ["Job 4"]);
+  assert.match(d.querySelector("#list .badges").textContent, /E-Verify/);
+  p.$("#everifyonly").click();
+  // Nothing on a card is invented: no salary, no blanket visa tags.
+  assert.ok(!/\$\d|F-1|STEM OPT/.test(p.$("#list").textContent));
+  // Theme: system, light, dark, and back, remembered.
+  assert.strictEqual(p.$("#themebtn").textContent, "Theme: System");
+  p.$("#themebtn").click();
+  assert.strictEqual(d.documentElement.dataset.theme, "light");
+  p.$("#themebtn").click();
+  assert.strictEqual(p.store["jobradar.theme"], "dark");
+  p.$("#themebtn").click();
+  assert.ok(!d.documentElement.dataset.theme && !("jobradar.theme" in p.store));
+  // The not-legal-advice line is one click from anywhere.
+  p.$("#aboutbtn").click();
+  assert.ok(p.$("#about").open);
+  assert.match(p.$("#about").textContent, /not legal advice/);
+  // The profile pill reads the answers back, short.
+  assert.match(p.$("#editprofile").textContent, /F-1.*Data.*\+2.*US.*Edit/);
+});
+
+test("a citizen sees no visa switches; a sponsored reader without E-Verify data gets 'Sponsors only'", async () => {
+  let p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
+  assert.ok(p.$("#everifywrap").hidden && p.$("#sponsorwrap").hidden);
+  p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "other_visa", fields: ["data"] }) });
+  assert.ok(p.$("#everifywrap").hidden && !p.$("#sponsorwrap").hidden);
+  // Tailor Resume on a card lands on the Resume tab with that job chosen.
+  p.w.document.querySelector("#list .card .cardacts .btn").click();
+  assert.ok(!p.$("#resume").hidden && p.$("#jobshead").hidden);
 });

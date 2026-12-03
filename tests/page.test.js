@@ -179,19 +179,26 @@ setTimeout(() => {
   const saved = JSON.parse(store["jobradar.tracker.v1"] || "{}");
   check("a marks applied and persists", Object.values(saved).some(v => v.status === "applied"),
         JSON.stringify(Object.values(saved)[0] || {}).slice(0,80));
-  check("applied chip appears", q(".chip.applied").length >= 1);
+  check("the card's status pill reads applied",
+        q(".card")[1].querySelector(".statuspill").value === "applied",
+        q(".card")[1].querySelector(".statuspill").value);
+  // Enter opens the selected job in the drawer; Esc closes it.
+  press("Enter");
+  check("Enter opens the detail drawer", $("#drawer").classList.contains("open")
+        && $("#detail").textContent.includes(q(".card")[1].querySelector(".cardtitle").textContent));
+  press("Escape");
+  check("Esc closes the drawer", !$("#drawer").classList.contains("open"));
   check("track count updated", $("#trackcount").textContent.startsWith("1"), $("#trackcount").textContent);
 
   // Newest first, by the owner's instruction: score only breaks ties. The card shows
   // its own age, so the ages down the list must never decrease.
   const ages = q(".card").map(n => {
-    // The age has its own span; textContent runs the fields together, so a
-    // regex over the whole card matched nothing and the check passed vacuously.
-    const span = [...n.querySelectorAll(".cardsub span")]
-      .find(e => /^(today|\d+d ago)$/.test(e.textContent.trim()));
-    if (!span) return null;
-    const t = span.textContent.trim();
-    return t === "today" ? 0 : Number(t.replace("d ago", ""));
+    // The age is the last part of the place line: "Austin, TX · 2d ago".
+    const sub = n.querySelector(".cardsub");
+    const t = sub ? sub.textContent.split(" · ").pop().trim() : "";
+    const m = t.match(/^(\d+)(d|w|mo) ago$/);
+    if (t === "today") return 0;
+    return m ? Number(m[1]) * { d: 1, w: 7, mo: 30 }[m[2]] : null;
   }).filter(v => v !== null);
   check("the feed is ordered newest first",
         ages.length > 5 && ages.every((v, i) => i === 0 || ages[i - 1] <= v),
@@ -219,7 +226,7 @@ setTimeout(() => {
   check("search filters", q(".card").length > 0 && q(".card").length < cards.length);
   check("url hash reflects state", w.location.hash.includes("q=analyst"), w.location.hash);
 
-  const chips = q(".cardsub .chip");
+  const chips = q(".badges .chip");
   check("sponsor chip rendered", chips.length > 0, chips[0] ? chips[0].textContent : "");
   const titled = chips.filter(c => c.title && c.title.includes("certified"));
   check("sponsor chip carries a tooltip when data exists",
@@ -261,7 +268,7 @@ setTimeout(() => {
     const URL_IN = "https://job-boards.greenhouse.io/acme/jobs/123456";
     $("#addurl").value = URL_IN;
     $("#addform").dispatchEvent(new w.Event("submit", {bubbles:true, cancelable:true}));
-    const mine = () => q(".card").filter(n => n.textContent.includes("added by you"));
+    const mine = () => q(".card").filter(n => /added by you/i.test(n.textContent));
     check("a pasted link becomes a card", mine().length === 1,
           mine()[0] ? mine()[0].textContent.replace(/\s+/g," ").slice(0,46) : "none");
     check("the pasted link persists",

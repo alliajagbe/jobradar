@@ -81,12 +81,19 @@ anything older has been seen by hundreds of applicants and being early is the
 point of running this daily. Older postings are still stored, so skipping a few
 days loses nothing; widen **Posted within** and they are there.
 
-Filter, read, and mark what you apply to. Statuses save in that
-browser and never reach the repository. Export writes a JSON backup; Import
-merges one back in.
+Search, then narrow with the pills under the search box (job type, field,
+posted, location); **Filters** opens the rest. Each card has a status pill
+(Interested, Applied, Interviewing, Offer, Rejected, Hidden), **Tailor Resume**,
+and **View Details**, which opens the job in a side panel with the reasons for
+its score. Statuses save in that browser and never reach the repository.
+**Export / Import** writes a JSON backup or merges one back in, and switches the
+theme between your system's, light and dark.
 
-`j` and `k` move, `Enter` opens the posting, `a` marks applied, `s` interested,
-`x` dismisses, `/` searches, `?` lists the keys.
+`j` and `k` move, `Enter` opens the details, `o` opens the posting, `a` marks
+applied, `s` interested, `x` hides, `Esc` closes, `/` searches, `?` lists the keys.
+
+The type is Geist and Geist Mono, under the SIL Open Font License
+(`docs/fonts/OFL.txt`).
 
 ## Running it yourself
 
