@@ -592,19 +592,37 @@ def enrich(people: list, *, skip_contacted: bool = True) -> list:
 
 # ---- where to go looking for alumni ----
 #
-# The bottleneck is not writing notes, it is generating names. AlumniNetwork
-# answers "what is this person's email" but not "who should I be writing to",
-# and LinkedIn's alumni page answers the second only one filter at a time.
+# The bottleneck is not writing notes, it is generating names. A school's
+# alumni directory answers "what is this person's email" but not "who should I
+# be writing to", and LinkedIn's alumni page answers the second only one filter
+# at a time.
 #
-# So this ranks the employers worth filtering on: ones with an open role the owner
-# would actually apply for AND a filing record showing they sponsor. That turns
+# So this ranks the employers worth filtering on: ones with an open role the
+# reader would actually apply for AND a filing record showing they sponsor. That turns
 # an unbounded search into a worklist, and the ranking is the opinion — an alum
 # at a company with 229 certified analyst petitions and three open reqs is
 # worth an hour; an alum at a company with neither is a pleasant conversation.
 
-ALUMNI_SCHOOL_SLUG = "wake-forest-university"
-ALUMNI_TOOL_URL = f"https://www.linkedin.com/school/{ALUMNI_SCHOOL_SLUG}/people/"
-ALUMNI_SCHOOL_PHRASE = "Example State"
+def school() -> tuple[str, str]:
+    """(name, LinkedIn slug) from the `school:` block of profile/profile.yaml.
+
+    Not a constant: whoever runs the CLI searches their own school. Empty when
+    unset, and the commands that need it say so.
+    """
+    import yaml
+
+    try:
+        data = yaml.safe_load(config.PROFILE_YAML.read_text(encoding="utf-8")) or {}
+    except OSError:
+        return "", ""
+    block = data.get("school") or {}
+    return str(block.get("name") or "").strip(), str(block.get("linkedin_slug") or "").strip()
+
+
+def alumni_tool_url() -> str:
+    """LinkedIn's alumni tool for the school, to filter by hand; "" without a slug."""
+    slug = school()[1]
+    return f"https://www.linkedin.com/school/{slug}/people/" if slug else ""
 
 
 def _plain_company(company: str) -> str:
@@ -628,16 +646,16 @@ def alumni_search(company: str) -> str:
     drops a `keywords` param it does not recognise and renders the unfiltered
     page, so a link into it is a link to nowhere. People search does honour a
     query string, and an exact-phrase school name keeps it to profiles that
-    name Example State. Noisier than the alumni tool's own employer filter, but
+    name the school. Noisier than the alumni tool's own employer filter, but
     it lands on names in one click, which is the whole point.
 
     Still a link, not a scrape: LinkedIn has no public search API and
     automating it would risk the account doing it. She clicks, reads the
-    names, and looks each one up in AlumniNetwork for an address.
+    names, and looks each one up in the alumni directory for an address.
     """
     from urllib.parse import quote_plus
 
-    query = f'"{ALUMNI_SCHOOL_PHRASE}" "{_plain_company(company)}"'
+    query = f'"{school()[0]}" "{_plain_company(company)}"'
     return (f"https://www.linkedin.com/search/results/people/"
             f"?keywords={quote_plus(query)}")
 
@@ -652,8 +670,8 @@ def alumni_search_google(company: str) -> str:
     """
     from urllib.parse import quote_plus
 
-    query = (f'site:linkedin.com/in "{ALUMNI_SCHOOL_PHRASE}" '
-             f'"{_plain_company(company)}" (analyst OR analytics OR data)')
+    query = (f'site:linkedin.com/in "{school()[0]}" '
+             f'"{_plain_company(company)}" (analyst OR engineer OR scientist)')
     return f"https://www.google.com/search?q={quote_plus(query)}"
 
 
@@ -845,7 +863,7 @@ def to_candidates_csv(people: list, path: Path) -> int:
             hook = (person.open_roles[0]["title"] if person.open_roles
                     else person.title or "")
             writer.writerow([
-                f"grad|{person.key}", person.name, person.title, org,
+                f"alum|{person.key}", person.name, person.title, org,
                 "", "", "alumni",
                 hook, person.email and ("mailto:" + person.email) or "",
                 date.today().isoformat(),

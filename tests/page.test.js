@@ -119,6 +119,9 @@ const store = {};
 // These checks run as the maintainer, who sees the local helper and the tailor
 // command. The public view is checked on its own further down.
 store["jobradar.owner"] = "1";
+// A fictional school, so the alumni paths have one to search for.
+store["jobradar.profile.v1"] = JSON.stringify({ sponsorship: "f1", fields: ["data"],
+  school: "Example State", schoolSlug: "example-state-university" });
 Object.defineProperty(w, "localStorage", { value: {
   getItem: k => store[k] ?? null, setItem: (k,v) => { store[k]=String(v); },
   removeItem: k => { delete store[k]; }, clear: () => {},
@@ -852,7 +855,7 @@ setTimeout(() => {
       check("every way in is listed", paths.length === 7, paths.length + " paths");
       const pathText = paths.map((p) => p.textContent);
       check("alumni is ranked first, as the warmest path",
-            /Example State alumni/.test(pathText[0] || ""), (pathText[0] || "").slice(0, 60));
+            /Example State alumni at Acme/.test(pathText[0] || ""), (pathText[0] || "").slice(0, 60));
       // The alumni tool cannot be deep-linked: /school/<slug>/people/ drops a
       // keywords param it does not recognise and renders the unfiltered page.
       // So the first row is a people search, and the tool gets a row of its
@@ -861,14 +864,14 @@ setTimeout(() => {
       check("the alumni link is a people search, not a dead deep link",
             alumniHref.includes("/search/results/people/")
             && !alumniHref.includes("/school/")
-            && /%22Wake\+Forest%22/.test(alumniHref)
+            && /%22Example\+State%22/.test(alumniHref)
             && alumniHref.includes("%22Acme%22"),
             alumniHref || "no link");
       check("the alumni tool is offered bare, to filter by hand",
             pathText.some((t) => /alumni tool, filtered by hand/.test(t))
             && paths.some((p) => {
               const a = p.querySelector("a.go");
-              return a && a.href.endsWith("/school/wake-forest-university/people/");
+              return a && a.href.endsWith("/school/example-state-university/people/");
             }));
       check("Google is offered as a route that fails differently",
             paths.some((p) => {

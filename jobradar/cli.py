@@ -248,6 +248,10 @@ def cmd_outreach(args: argparse.Namespace) -> int:
         return 0
 
     if args.action == "targets":
+        if not O.school()[0]:
+            _log("Set your school first, in profile/profile.yaml:\n"
+                 "  school:\n    name: Example State\n    linkedin_slug: example-state-university")
+            return 1
         rows = O.target_companies(limit=args.limit, min_score=args.min_score)
         if not rows:
             _log("No targets. Refresh the job feed first.")
@@ -269,10 +273,11 @@ def cmd_outreach(args: argparse.Namespace) -> int:
             for r in rows:
                 writer.writerow([r.get(c, "") for c in O.TARGET_COLUMNS])
         _log(f"\nwrote {out}")
-        _log(f"\nThe alumni tool itself is not deep-linkable, so those are "
-             f"people searches.\nFor the precise version, open "
-             f"{O.ALUMNI_TOOL_URL}\nand type the employer into its own "
-             f'"Where they work" box.')
+        if O.alumni_tool_url():
+            _log(f"\nThe alumni tool itself is not deep-linkable, so those are "
+                 f"people searches.\nFor the precise version, open "
+                 f"{O.alumni_tool_url()}\nand type the employer into its own "
+                 f'"Where they work" box.')
         return 0
 
     if args.action == "ledger":

@@ -67,6 +67,12 @@
       remoteOk: true,
       kinds: KINDS.map(([k]) => k),
       skills: [],
+      // Outreach, set on the Outreach tab rather than in onboarding: only the
+      // people who get that far need it.
+      school: "",
+      schoolSlug: "",
+      schoolDirectory: "",
+      pitch: "",
     };
   }
 
@@ -80,6 +86,9 @@
     if (!HIDES[out.sponsorship]) out.sponsorship = null;
     if (out.sponsorship !== "f1") out.f1Stage = null;
     out.remoteOk = out.remoteOk !== false;
+    for (const k of ["school", "schoolSlug", "schoolDirectory", "pitch"]) {
+      out[k] = typeof out[k] === "string" ? out[k].slice(0, 400) : "";
+    }
     return out;
   }
 

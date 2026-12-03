@@ -130,3 +130,10 @@ excluded_description_terms:
   - lottery operator
   - betting platform
   - daily fantasy sports
+
+# Your school, for `jobradar outreach targets` alumni searches. The public page
+# asks for it on its Outreach tab instead. linkedin_slug is the part after
+# linkedin.com/school/ in the school's LinkedIn page address.
+school:
+  name: ""
+  linkedin_slug: ""

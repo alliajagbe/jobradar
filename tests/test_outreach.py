@@ -529,16 +529,33 @@ def test_rows_are_numbered_as_the_spreadsheet_shows_them():
 
 # ---- where to go looking for alumni ----
 #
-# The bottleneck was never writing notes, it was generating names. AlumniNetwork
-# answers "what is this person's address" but not "who should I write to", so
-# this ranks the employers worth filtering LinkedIn's alumni tool on.
+# The bottleneck was never writing notes, it was generating names. A school's
+# directory answers "what is this person's address" but not "who should I write
+# to", so this ranks the employers worth filtering LinkedIn's alumni tool on.
+
+@pytest.fixture(autouse=True)
+def _a_school(monkeypatch):
+    """A fictional school: the CLI reads the real one from profile.yaml."""
+    monkeypatch.setattr(O, "school", lambda: ("Example State", "example-state-university"))
+
+
+def test_the_school_comes_from_the_profile(tmp_path, monkeypatch):
+    from jobradar import config as cfg, outreach
+    monkeypatch.undo()
+    prof = tmp_path / "profile.yaml"
+    prof.write_text("school:\n  name: Example State\n  linkedin_slug: example-state\n")
+    monkeypatch.setattr(cfg, "PROFILE_YAML", prof)
+    assert outreach.school() == ("Example State", "example-state")
+    assert outreach.alumni_tool_url() == "https://www.linkedin.com/school/example-state/people/"
+    prof.write_text("max_years_accepted: 5\n")
+    assert outreach.school() == ("", "") and outreach.alumni_tool_url() == ""
 
 def test_the_alumni_search_is_a_link_not_a_scrape():
     """LinkedIn has no public search API, and automating it would risk the
     account doing it. These are links she clicks, not requests we make."""
     url = O.alumni_search("Capital One")
     assert url.startswith("https://www.linkedin.com/search/results/people/")
-    assert "Wake+Forest" in url and "Capital+One" in url
+    assert "Example+State" in url and "Capital+One" in url
 
 
 def test_the_search_does_not_deep_link_the_alumni_tool():
@@ -548,8 +565,8 @@ def test_the_search_does_not_deep_link_the_alumni_tool():
     url = O.alumni_search("PayPal")
     assert "/school/" not in url
     # The tool is still worth naming, as the thing to filter by hand.
-    assert O.ALUMNI_TOOL_URL.endswith("/school/wake-forest-university/people/")
-    assert "?" not in O.ALUMNI_TOOL_URL
+    assert O.alumni_tool_url().endswith("/school/example-state-university/people/")
+    assert "?" not in O.alumni_tool_url()
 
 
 def test_the_school_name_is_an_exact_phrase():

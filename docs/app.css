@@ -109,7 +109,7 @@ kbd {
 .views button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 /* ---- tracker ---- */
-.tracker { overflow-y: auto; padding: 14px 16px 60px; grid-column: 2 / -1; }
+.tracker { overflow-y: auto; padding: 14px 16px 60px; grid-column: 1 / -1; }
 .trackerhead {
   display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
 }
@@ -299,7 +299,7 @@ dialog dd { margin: 0; color: var(--ink-dim); }
    Shares the tracker's table styling. What it adds is the add-row form, the
    pool chips, and the overdue treatment: a follow-up that has come due is the
    one thing in this view that must be impossible to miss. */
-.outreach { overflow-y: auto; padding: 14px 16px 60px; grid-column: 2 / -1; }
+.outreach { overflow-y: auto; padding: 14px 16px 60px; grid-column: 1 / -1; }
 .outreachadd {
   display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; padding: 10px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
@@ -663,3 +663,15 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 .visafoot { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 @media (max-width: 1040px) { .visa { grid-column: 1 / -1; padding: 14px; } }
 .note.good { color: var(--accent); }
+
+/* ---- outreach: the reader's school, saved companies ---- */
+.schoolbox { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; background: var(--panel); }
+.schoolbox summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.schoolform { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; margin: 10px 0 4px; align-items: end; }
+.schoolform label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.schoolform label.wide { grid-column: 1 / -1; }
+.schoolform input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; min-height: 34px; }
+.schoolform button { justify-self: start; }
+.compsaved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; font-size: 13px; }
+.compsaved .note { margin: 0; }
+.complist a { color: var(--accent); }

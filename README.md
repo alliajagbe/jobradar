@@ -144,7 +144,7 @@ discounted on sight.
 
 ```bash
 .venv/bin/python -m pytest tests/ -q                                       # pipeline
-node --test tests/score.test.js tests/profile.test.js tests/public.test.js tests/visa.test.js  # page logic
+node --test tests/score.test.js tests/profile.test.js tests/public.test.js tests/visa.test.js tests/outreach.test.js  # page logic
 node tests/page.test.js                                                    # the page, end to end
 ```
 
@@ -355,7 +355,7 @@ already replied is never due, however old the date on it is.
 
 Two fields earn their place beyond the obvious ones:
 
-- **Pool** is which channel the contact came from: research group, Example State alumni,
+- **Pool** is which channel the contact came from: research group, alumni of your school,
   paper author, recruiter, other. Reply rates differ enormously between them, and the only
   way to learn which is worth continuing is to have recorded it *before* the replies came
   in. The cards under the table give reply rate per pool and outline the best one, which
@@ -411,13 +411,17 @@ you want the fuzzy matching the browser cannot do.
 
 ### Finding alumni to write to
 
-The bottleneck is not writing notes, it is generating names. AlumniNetwork
-answers "what is this person's email address" but not "who should I be writing
+The bottleneck is not writing notes, it is generating names. A school's alumni
+directory answers "what is this person's email address" but not "who should I be writing
 to", and LinkedIn's alumni tool answers the second only one filter at a time.
 
 ```
 python -m jobradar outreach targets
 ```
+
+It searches the school set in `profile/profile.yaml` (`school: name`,
+`linkedin_slug`), and says so if none is set. On the page, each reader gives
+their own school at the top of the Outreach tab instead.
 
 So this ranks the employers worth filtering on: ones with an **open role worth
 applying for** (score 55 or better, the page's own threshold, so the two agree)
@@ -433,8 +437,8 @@ Each row carries two prefilled searches for alumni at that employer: a
 **LinkedIn people search** and the same question asked of **Google**, over
 public `linkedin.com/in` profiles. Nothing is scraped: LinkedIn has no public
 search API and automating it would risk the account doing it. The loop is
-theirs to click — read the names, look each one up in AlumniNetwork for an
-address, add the row.
+theirs to click — read the names, look each one up in the alumni directory
+for an address, add the row.
 
 **The alumni tool itself cannot be deep-linked**, and this was a real bug worth
 recording. `linkedin.com/school/<slug>/people/?keywords=PayPal` looks like it
@@ -442,10 +446,10 @@ should work and does not: LinkedIn drops a `keywords` param it does not
 recognise and renders the unfiltered page, so every row in the sheet bounced
 back to the same place. People search does honour a query string, so that is
 what the links use, with the school name as an exact phrase to keep the results
-to profiles that name Example State.
+to profiles that name the school.
 
 Two details make the difference between a link that loads and a link that finds
-anybody. The school is quoted, because unquoted "Forest" drags in noise. And the
+anybody. The school is quoted, because an unquoted multi-word name drags in noise. And the
 employer is run through `institution_variants` first, the same peeler
 sponsorship matching uses: the feed says "DoorDash USA", "AbbVie Inc.",
 "Gusto, Inc.", and an exact-phrase search for any of those matches nobody,
@@ -462,8 +466,8 @@ match, and it is the only way to get at it.
 ### The alumni outreach loop
 
 The **Paste alumni** mode in the Outreach tab is the normal way in: search
-[AlumniNetwork](https://alumni.example.edu) or a LinkedIn alumni page, select the
-results, copy, paste. No terminal. There is a CLI equivalent for scripted use:
+your school's alumni directory (linked once you give it on the Outreach tab) or
+a LinkedIn alumni page, select the results, copy, paste. No terminal. There is a CLI equivalent for scripted use:
 
 ```
 python -m jobradar outreach batch < pasted-alumni.txt
@@ -478,11 +482,11 @@ One sitting, about 25 minutes for 20 people:
 
 | | Step | Who |
 |---|---|---|
-| 1 | Copy a page of alumni from the WFU directory, paste it in | you |
+| 1 | Copy a page of alumni from your school's directory, paste it in | you |
 | 2 | Enrich: open roles at their employer, filing record, dedupe | tool |
-| 3 | Draft 20 notes from the batch and your master resume | Claude |
+| 3 | Draft 20 notes from the batch and your resume | an AI assistant |
 | 4 | Skim all 20 in one file, send back corrections | you |
-| 5 | Push approved notes into Gmail as drafts | Claude |
+| 5 | Copy the approved notes into your email or LinkedIn | you |
 | 6 | Read each, press send | you |
 | 7 | Log the batch, follow-ups fall due in seven days | tool |
 
@@ -492,12 +496,19 @@ tool could not call a model even if that were a good idea, and templated prose
 reads templated. Automate the boring half; leave the half that needs judgment to
 a reader who can exercise it.
 
+Two ways to draft, neither needing a key: **Copy prompt** on any contact or any
+way into a company copies a prompt, with the person, the hook, the reader's
+school, fields and one-line pitch, and the rules (under 120 words, one ask, no
+invented facts, no visa talk in a first note), for any AI assistant. For a whole
+batch, `.claude/skills/draft-outreach/` is a Claude Code skill that drafts every
+person in a downloaded batch file and never sends anything.
+
 A directory page pastes as whatever that site and that browser agreed on. The
 shapes handled, each from a real paste:
 
 - **One line per person with the address in the middle** —
   `Jordan Avery Ellison jordan.ellison@example.com HR Data Analyst at ABB
-  Americas`. This is what AlumniNetwork gives, and the address is the anchor:
+  Americas`. This is what alumni directories commonly give, and the address is the anchor:
   what precedes it is the name, what follows it is the role.
 - **`Role at Employer` in one cell**, split on the *last* " at ", because the
   employer is the trailing part and a title can contain the word
@@ -570,11 +581,11 @@ and scraping it would put the scraping account at risk. So every path is a
 precisely targeted search you complete by clicking, ranked by how well it
 actually converts:
 
-1. **Example State alumni at the company.** The warmest path, and you have the
-   strongest version of it. A people search, because the alumni tool cannot be
-   deep-linked (above).
-2. **The alumni tool, unfiltered**, to filter by hand. The precise version of
-   the search above, and the only way to get it.
+1. **Alumni of your school at the company.** The warmest path. A people
+   search, because the alumni tool cannot be deep-linked (above). Until the
+   reader gives their school, this row asks for it instead.
+2. **The alumni tool, unfiltered**, to filter by hand, when the reader gave
+   their school's LinkedIn page. The precise version of the search above.
 3. **The same search on Google**, over public profiles. No login, and it does
    not throttle the way LinkedIn's own search does.
 4. **The hiring manager**, when a posting named their title. Nine of 101 cached
@@ -583,7 +594,8 @@ actually converts:
    one returning two.
 5. **Recruiters at the company.** Lower conversion than a referral, but replying
    is their job.
-6. **People already doing the job.** A peer referral carries more weight
+6. **People already doing the job**, by the reader's own fields (software
+   engineers for software, data analysts for data, and so on). A peer referral carries more weight
    internally than a cold recruiter note, and they know what is open before it
    posts.
 7. **A published `careers@` address**, where the posting has one. Three of 101.
@@ -611,12 +623,11 @@ because that is the only point at which the full description exists: the store
 keeps a 400-character snippet, which yields a manager title for 4 of 1,757 jobs.
 Reading them back needs the helper running; the other four paths do not.
 
-The LinkedIn school slug and the phrase searched for are two constants in
-`docs/app.js` (`ALUMNI_SLUG`, `ALUMNI_SCHOOL`) and in `jobradar/outreach.py`
-(`ALUMNI_SCHOOL_SLUG`, `ALUMNI_SCHOOL_PHRASE`). Neither can be verified from
-here, because LinkedIn refuses automated requests — which is exactly how the
-dead `keywords` link survived as long as it did. If a link lands on the wrong
-school or comes back empty, those are the things to correct.
+The school and its LinkedIn slug come from the reader: the Outreach tab on the
+page, `school:` in `profile/profile.yaml` for the CLI. Neither can be checked
+from here, because LinkedIn refuses automated requests — which is exactly how a
+dead `keywords` link once survived as long as it did. If a link lands on the
+wrong school or comes back empty, the slug is the thing to correct.
 
 ### Reaching the person, and why there is no email column
 

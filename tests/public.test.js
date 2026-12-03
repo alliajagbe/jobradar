@@ -221,3 +221,41 @@ test("a citizen sees none of the visa facts", async () => {
   p.w.document.querySelector("#list .card").click();
   assert.ok(!/E-Verify|cap-exempt|PERM/.test(p.$("#detail").textContent));
 });
+
+test("outreach for a visitor: asks for their school, then searches its alumni", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["software"] }) });
+  p.$("#viewoutreach").click();
+  await p.settle();
+  assert.ok(p.$("#schoolbox").open, "the school question is open until answered");
+  assert.ok(p.$("#candidateschoose").hidden, "no CLI file loader for a visitor");
+  assert.ok(!/helper/i.test(p.$("#outreach").textContent.replace(/<!--[\s\S]*?-->/g, "")), "no talk of a local helper");
+  p.$("#q_company").value = "Acme";
+  p.$("#compsearch").dispatchEvent(new p.w.Event("submit", { bubbles: true, cancelable: true }));
+  await p.settle();
+  assert.match(p.$("#comppaths").textContent, /Add your school at the top/);
+
+  p.$("#s_school").value = "Example State";
+  p.$("#s_slug").value = "https://www.linkedin.com/school/example-state-university/";
+  p.$("#s_dir").value = "https://alumni.example.edu";
+  p.$("#schoolform").dispatchEvent(new p.w.Event("submit", { cancelable: true }));
+  await p.settle();
+  const saved = JSON.parse(p.store["jobradar.profile.v1"]);
+  assert.deepStrictEqual([saved.school, saved.schoolSlug], ["Example State", "example-state-university"]);
+  const text = p.$("#comppaths").textContent;
+  assert.match(text, /Example State alumni at Acme/);
+  assert.match(text, /alumni directory/);
+  assert.ok(!/Example State|GPA/.test(p.$("#outreach").textContent));
+  const peers = [...p.w.document.querySelectorAll("#comppaths a.go")].map((a) => decodeURIComponent(a.href)).join(" ");
+  assert.match(peers, /Acme\+software\+engineer/);
+  assert.strictEqual(p.w.document.querySelector('#o_pool option[value="alumni"]').textContent, "Example State alumni");
+});
+
+test("companies from saved jobs are offered, a likely cap-exempt one first", async () => {
+  const tracker = { k4: { status: "interested" }, k7: { status: "applied" } };
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["software", "science"] }),
+                         "jobradar.tracker.v1": JSON.stringify(tracker) });
+  p.$("#viewoutreach").click();
+  await p.settle();
+  const chips = [...p.w.document.querySelectorAll("#compsaved .chipbtn")].map((b) => b.textContent);
+  assert.deepStrictEqual(chips, ["Co 7", "Co 4"]);
+});

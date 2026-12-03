@@ -51,13 +51,21 @@ const PROCESS = ["pending", "complete", "dismissed"];
 const OUTREACH_KEY = "jobradar.outreach.v1";
 const POOLS = [
   ["capexempt", "Research group"],
-  ["alumni", "Example State alumni"],
+  ["alumni", "Alumni"],
   ["author", "Paper author"],
   ["hiring", "Hiring manager"],
   ["recruiter", "Recruiter"],
   ["other", "Other"],
 ];
 const POOL_LABELS = Object.fromEntries(POOLS);
+// The alumni pool is named for the reader's school once they give it.
+function refreshPoolLabels() {
+  const label = PROFILE.school ? PROFILE.school + " alumni" : "Alumni";
+  POOLS.find((p) => p[0] === "alumni")[1] = label;
+  POOL_LABELS.alumni = label;
+  const opt = document.querySelector('#o_pool option[value="alumni"]');
+  if (opt) opt.textContent = label;
+}
 const CHANNELS = ["email", "linkedin", "other"];
 // The funnel. "sent" is the default: no reply yet, which is where every
 // contact starts and where most of them stay.
@@ -1251,7 +1259,7 @@ function wire() {
       const facts = person.company ? companyFacts(person.company) : null;
       const info = describeEmployer(person.company);
       return {
-        "Author ID": `grad|${(person.email || person.name + "|" + person.company).toLowerCase()}`,
+        "Author ID": `alum|${(person.email || person.name + "|" + person.company).toLowerCase()}`,
         "Person": person.name.trim(),
         "Their role": person.title || "alum",
         "Organisation": person.company || "",
@@ -1269,7 +1277,7 @@ function wire() {
     PASTED = [];
     renderPasteReview();
     $("#q_paste").value = "";
-    setCandMode("topic");
+    setCandMode("company");
     renderCandidates();
     banner(`Added ${added} alum${added === 1 ? "" : "ni"} to the list. `
            + "Download the batch to have them drafted.");
@@ -1815,6 +1823,10 @@ function renderOutreach() {
     tr.appendChild(st);
 
     const rm = el("td");
+    rm.appendChild(promptButton(() => ({
+      person: r.person, role: r.role, org: r.org, pool: r.pool, hook: r.hook,
+      channel: r.channel, roles: companyFacts(r.org).cards.map((c) => c.title),
+    }), "prompt"));
     const btn = el("button", "rmbtn", "remove");
     btn.title = "Remove this contact";
     btn.addEventListener("click", () => {
@@ -2354,7 +2366,7 @@ function batchMarkdown(people) {
     "",
     `# Outreach batch ${stamp}`,
     "",
-    `${people.length} to draft`,
+    `${people.length} to draft` + (PROFILE.school ? `, all alumni of ${PROFILE.school}` : ""),
     "",
   ];
   for (const person of people) {
@@ -2366,8 +2378,7 @@ function batchMarkdown(people) {
     const info = describeEmployer(person.company);
     const facts = person.company ? companyFacts(person.company) : null;
     if (facts && facts.certified != null) {
-      lines.push(`- sponsorship: ${facts.certified} certified, `
-                 + `${facts.analyst || 0} in analyst roles`);
+      lines.push(`- sponsorship: ${facts.certified} certified H-1B filings`);
     } else if (person.company) {
       lines.push("- sponsorship: no filing record found");
     }
@@ -2390,17 +2401,17 @@ function batchMarkdown(people) {
    Nothing here is harvested. No ATS exposes a recruiter — Lever and Greenhouse
    job payloads carry no person field at all — and LinkedIn has no public
    search API, so scraping it would risk the account doing the scraping. Every
-   link below is a search the owner completes by clicking. */
+   link below is a search the reader completes by clicking.
 
-// LinkedIn's school slug for the alumni tool. It cannot be verified from here
-// because LinkedIn refuses automated requests, so if the alumni link lands on
-// the wrong school, this constant is the one thing to correct.
-const ALUMNI_SLUG = "wake-forest-university";
-const ALUMNI_SCHOOL = "Example State";
-const ALUMNI_TOOL_URL =
-  `https://www.linkedin.com/school/${ALUMNI_SLUG}/people/`;
-// What she is actually applying for, used to find peers already doing the job.
-const PEER_TITLES = "data analyst OR business analyst OR data scientist";
+   The school, its LinkedIn page and the reader's fields come from their
+   profile; nothing here is anybody's in particular. */
+const alumniToolUrl = () => PROFILE.schoolSlug
+  ? `https://www.linkedin.com/school/${encodeURIComponent(PROFILE.schoolSlug)}/people/` : "";
+// Who already does the job the reader wants, from their fields.
+const peerTerms = () => {
+  const t = JobOutreach.peerTitles(PROFILE.fields);
+  return t.length ? t : ["analyst", "engineer"];
+};
 
 function liPeople(keywords) {
   return "https://www.linkedin.com/search/results/people/?keywords="
@@ -2447,36 +2458,52 @@ function companyPaths(company) {
   const org = String(company || "").replace(/\s*\([^)]*\)/g, "").trim();
   const phrase = searchName(company);
   const f = companyFacts(company);
-  const paths = [
+  const school = PROFILE.school;
+  const peers = peerTerms();
+  const alumni = !school ? [{
+    title: "Alumni of your school",
+    why: "The warmest path: an alum has a reason to reply. Add your school at "
+       + "the top of this tab and the searches appear here.",
+    pool: "alumni",
+  }] : [
     {
-      title: `Example State alumni at ${org}`,
-      why: "The warmest path. An alum has a reason to reply, and you have the "
-         + "strongest version of this: highest GPA in your cohort.",
+      title: `${school} alumni at ${org}`,
+      why: "The warmest path. A fellow graduate has a reason to reply.",
       // Not the alumni tool: /school/<slug>/people/ drops a keywords param it
       // does not recognise and shows the unfiltered page, so a deep link into
       // it goes nowhere. People search honours the query, and the quoted
-      // school name keeps it to profiles that name Example State.
-      url: liPeople(`"${ALUMNI_SCHOOL}" "${phrase}"`),
+      // school name keeps it to profiles that name the school.
+      url: liPeople(`"${school}" "${phrase}"`),
       pool: "alumni",
     },
-    {
+    alumniToolUrl() ? {
       title: "LinkedIn's alumni tool, filtered by hand",
       why: `The precise version of the search above, and the only way to get `
          + `it: the tool cannot be deep-linked. Open it, type ${phrase} into `
          + `"Where they work", and it lists alumni there with their titles.`,
-      url: ALUMNI_TOOL_URL,
+      url: alumniToolUrl(),
       pool: "alumni",
-    },
+    } : null,
     {
       title: `${org} alumni profiles on Google`,
       why: "Profile pages are public, so this returns names and titles without "
          + "a login. Worth a click because it fails differently from LinkedIn's "
          + "own search, which thins out or throttles.",
       url: "https://www.google.com/search?q="
-           + encodeURIComponent(`site:linkedin.com/in "${ALUMNI_SCHOOL}" `
-             + `"${phrase}" (analyst OR analytics OR data)`).replace(/%20/g, "+"),
+           + encodeURIComponent(`site:linkedin.com/in "${school}" `
+             + `"${phrase}" (${JobOutreach.orTerms(peers.map((t) => `"${t}"`))})`).replace(/%20/g, "+"),
       pool: "alumni",
     },
+    JobOutreach.safeUrl(PROFILE.schoolDirectory) ? {
+      title: `Your school's alumni directory`,
+      why: `Search it for ${phrase}. Directories often carry an email address, `
+         + "which LinkedIn does not. Paste the results under Paste alumni.",
+      url: JobOutreach.safeUrl(PROFILE.schoolDirectory),
+      pool: "alumni",
+    } : null,
+  ].filter(Boolean);
+  const paths = [
+    ...alumni,
     f.manager ? {
       title: `${f.manager} at ${org}`,
       why: "The posting names this title as who the role reports to, which "
@@ -2485,8 +2512,11 @@ function companyPaths(company) {
       pool: "hiring",
     } : {
       title: "Hiring manager",
-      why: "Not named in any posting you have tailored for this company. "
-         + "Tailoring one picks the title up if the description states it.",
+      why: isOwner()
+        ? "Not named in any posting you have tailored for this company. "
+          + "Tailoring one picks the title up if the description states it."
+        : "The postings here do not say who the role reports to. The peer "
+          + "search below often finds the team instead.",
       pool: "hiring",
     },
     {
@@ -2500,7 +2530,7 @@ function companyPaths(company) {
       title: `People already doing the job at ${org}`,
       why: "A referral from a peer carries more weight internally than a cold "
          + "note to a recruiter, and they know what is open before it posts.",
-      url: liPeople(`${org} ${PEER_TITLES}`),
+      url: liPeople(`${org} ${JobOutreach.orTerms(peers)}`),
       pool: "other",
     },
     f.email ? {
@@ -2530,8 +2560,7 @@ function renderCompanyPaths(company) {
   const head = el("div", "compco");
   head.appendChild(el("b", null, org));
   if (facts.certified != null) {
-    head.appendChild(el("span", "muted",
-      `${facts.certified} certified, ${facts.analyst || 0} in analyst roles`));
+    head.appendChild(el("span", "muted", `${facts.certified} certified H-1B filings`));
   } else {
     head.appendChild(el("span", "muted", "no filing record found"));
   }
@@ -2557,6 +2586,12 @@ function renderCompanyPaths(company) {
         org: org, pool: p.pool, hook: p.title,
       }));
       act.appendChild(log);
+      if (p.pool !== "recruiter" || !p.url.startsWith("mailto:")) {
+        act.appendChild(promptButton(() => ({
+          person: "", role: p.pool === "hiring" ? (facts.manager || "") : "", org, pool: p.pool,
+          hook: "", roles: [...new Set(facts.cards.map((c) => c.title))],
+        }), "prompt"));
+      }
     }
     row.appendChild(act);
     box.appendChild(row);
@@ -2565,7 +2600,9 @@ function renderCompanyPaths(company) {
   if (facts.cards.length) {
     const ul = el("ul", "complist");
     ul.appendChild(el("li", "muted", "Roles you are tracking here, to name in the note:"));
-    for (const c of facts.cards.slice(0, 6)) {
+    const seenTitles = new Set();
+    const unique = facts.cards.filter((c) => !seenTitles.has(c.title) && seenTitles.add(c.title));
+    for (const c of unique.slice(0, 6)) {
       const li = el("li");
       const a = el("a", null, c.title);
       a.href = c.url; a.target = "_blank"; a.rel = "noopener";
@@ -2588,6 +2625,104 @@ function prefillOutreach({ org, pool, hook }) {
   banner("Find them on LinkedIn, then put the name in and press Log it.");
 }
 
+/* A button that copies a drafting prompt for one person. */
+function promptButton(contact, label) {
+  const b = el("button", "rmbtn", label || "Copy prompt");
+  b.type = "button";
+  b.title = "Copy a prompt that drafts a first note to them, for any AI assistant";
+  b.addEventListener("click", async () => {
+    const text = JobOutreach.draftPrompt(contact(), PROFILE, FIELD_LABELS);
+    const ok = await copyText(text);
+    banner(ok ? "Prompt copied. Paste it into the AI assistant you use, then edit what it writes."
+              : "Could not copy. Your browser blocked the clipboard.");
+  });
+  return b;
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    // The clipboard API needs a secure context; fall back to a selection.
+    const t = el("textarea"); t.value = text; document.body.appendChild(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    t.remove();
+    return ok;
+  }
+}
+
+/* The reader's school, for alumni searches and drafting prompts. */
+function renderSchool() {
+  $("#s_school").value = PROFILE.school;
+  $("#s_slug").value = PROFILE.schoolSlug ? "linkedin.com/school/" + PROFILE.schoolSlug : "";
+  $("#s_dir").value = PROFILE.schoolDirectory;
+  $("#s_pitch").value = PROFILE.pitch;
+  $("#schoolsummary").textContent = PROFILE.school
+    ? "Your school: " + PROFILE.school + " (change)" : "Tell us your school, to find alumni";
+  $("#schoolbox").open = !PROFILE.school;
+  const dir = JobOutreach.safeUrl(PROFILE.schoolDirectory);
+  const src = $("#pastesource");
+  src.textContent = "";
+  if (dir) {
+    const a = el("a", null, (PROFILE.school || "your school") + "'s alumni directory");
+    a.href = dir; a.target = "_blank"; a.rel = "noopener";
+    src.appendChild(a);
+    src.appendChild(document.createTextNode(" or a LinkedIn alumni page"));
+  } else src.textContent = "your school's alumni directory or its LinkedIn alumni page";
+  refreshPoolLabels();
+}
+
+function wireSchool() {
+  $("#schoolform").addEventListener("submit", (e) => {
+    e.preventDefault();
+    PROFILE = JobProfile.save(localStorage, Object.assign({}, PROFILE, {
+      school: $("#s_school").value.trim(),
+      schoolSlug: JobOutreach.schoolSlug($("#s_slug").value),
+      schoolDirectory: JobOutreach.safeUrl($("#s_dir").value),
+      pitch: $("#s_pitch").value.trim(),
+    }));
+    renderSchool();
+    if (!$("#comppaths").hidden && $("#q_company").value) renderCompanyPaths($("#q_company").value);
+    banner(PROFILE.school ? "Saved. Alumni searches now use " + PROFILE.school + "." : "Saved.");
+  });
+}
+
+/* Companies worth contacting, from the jobs the reader saved or applied to:
+   a likely cap-exempt employer first, then by H-1B history. A citizen gets
+   them in the order they saved them. */
+function savedCompanies() {
+  const by = new Map();
+  for (const key of Object.keys(tracker)) {
+    const card = CARDS.find((c) => c.dedupe_key === key);
+    if (!card || !card.company || (tracker[key] || {}).status === "dismissed") continue;
+    if (!by.has(card.company)) by.set(card.company, card);
+  }
+  const rank = (c) => {
+    const sp = c.sponsorship || {};
+    return (sp.cap_exempt ? 1e6 : 0) + (sp.certified || 0);
+  };
+  const list = [...by.values()];
+  if (JobScore.needsSponsorship(PROFILE)) list.sort((a, b) => rank(b) - rank(a));
+  return list.map((c) => c.company);
+}
+
+function renderSavedCompanies() {
+  const box = $("#compsaved");
+  box.textContent = "";
+  const names = savedCompanies().slice(0, 12);
+  if (!names.length) {
+    box.appendChild(el("p", "note", "Save jobs on the Jobs tab and their companies appear here."));
+    return;
+  }
+  box.appendChild(el("span", "muted", "From your saved jobs: "));
+  names.forEach((n) => {
+    const b = el("button", "chipbtn", n);
+    b.type = "button";
+    b.addEventListener("click", () => { $("#q_company").value = n; renderCompanyPaths(n); });
+    box.appendChild(b);
+  });
+}
+
 function setCandMode(which) {
   const company = which === "company";
   const paste = which === "paste";
@@ -2598,6 +2733,8 @@ function setCandMode(which) {
   $("#compsearch").hidden = !company;
   $("#pastesearch").hidden = !paste;
   $("#comppaths").hidden = true;
+  $("#compsaved").hidden = !company;
+  if (company) renderSavedCompanies();
   $("#pastereview").hidden = !paste || PASTED.length === 0;
   $("#candidatestable").hidden = which !== "topic" || candidateRows().length === 0;
   if (company) {
@@ -2643,8 +2780,8 @@ let CAND_STATUS = "";
 
 async function loadCandidatesFromHelper() {
   if (!HELPER_UP) {
-    CAND_STATUS = "The local helper is not running, so saved contact files cannot be read. "
-      + "Search above works without it.";
+    CAND_STATUS = isOwner() ? "The local helper is not running, so saved contact files cannot be read. "
+      + "Search above works without it." : "";
     return 0;
   }
   try {
@@ -2859,6 +2996,7 @@ async function showView(which) {
     // and most of the time the helper adds nothing to it.
     renderCandidates();
     renderOutreach();
+    if ($("#mode_company").classList.contains("on")) setCandMode("company");
     if (await loadCandidatesFromHelper()) renderCandidates();
   } else if (which === "visa") {
     await loadVisaRules();
@@ -3298,6 +3436,8 @@ async function boot() {
   wire();
   wireOnboarding();
   wireVisa();
+  wireSchool();
+  renderSchool();
   renderRail();
 
   if (META.updated_at) {
