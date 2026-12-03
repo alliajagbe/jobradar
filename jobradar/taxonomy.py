@@ -478,6 +478,22 @@ def sponsorship_text_verdict(sentence_list: list[str]) -> TextVerdict:
 
 # ---- Years of experience ---- #
 
+# E-Verify participation, which a STEM OPT employer must have. No bulk list of
+# participants is published (only USCIS's search tool), so the posting's own
+# words are the evidence. "Not enrolled in E-Verify" is a no, not a yes.
+_EVERIFY = re.compile(r"\be-?verify\b", re.I)
+_EVERIFY_NOT = re.compile(
+    r"\b(?:not|no|never|doesn't|don't|does not|do not)\b\W+(?:\w+\W+){0,4}?e-?verify", re.I)
+
+
+def mentions_everify(sentence_list: list[str]) -> bool:
+    for sentence in sentence_list:
+        if _EVERIFY.search(sentence) and not _EVERIFY_NOT.search(sentence):
+            return True
+    return False
+
+
+
 _YEARS = re.compile(r"(\d{1,2})\s*\+?\s*(?:-\s*(\d{1,2})\s*)?(?:years?|yrs?)", re.I)
 
 

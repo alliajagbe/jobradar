@@ -42,7 +42,7 @@ def group(jobs: list[dict]) -> list[dict]:
             "location_confidence", "posted_at", "snippet", "score",
             "matched_skills", "missing_skills", "min_years", "title_tier",
             "title_level", "sponsorship", "status", "drop_reason", "field", "kind",
-            "requirements",
+            "requirements", "everify",
         )}
         card["first_seen"] = min(m.get("first_seen", "") for m in members)
         card["last_seen"] = max(m.get("last_seen", "") for m in members)

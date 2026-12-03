@@ -164,3 +164,18 @@ def test_a_field_with_no_jobs_left_loses_its_file(out):
     publish.publish([_card(1, "hardware")])
     publish.publish([_card(2, "data")])
     assert not (out / "jobs" / "hardware.json").exists()
+
+
+def test_signal_carries_green_card_history_and_likely_cap_exemption():
+    uni = _resolve(_stats(naics="611310", perm_certified=12), "science").as_dict()
+    assert (uni["perm_certified"], uni["cap_exempt"]) == (12, "university")
+    # A research company is not presumed exempt: most are for-profit.
+    lab = _resolve(_stats(naics="541715"), "science").as_dict()
+    assert lab["cap_exempt"] is None
+    assert _resolve(None, "science").as_dict()["perm_certified"] is None
+
+
+def test_old_table_rows_without_the_new_columns_still_merge():
+    from jobradar.sponsorship import merge_stats
+    m = merge_stats("ACME", "Acme", [_stats(perm_certified=3, naics="611310"), _stats(certified=500)])
+    assert (m.perm_certified, m.naics) == (3, "")

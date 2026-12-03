@@ -25,12 +25,15 @@ const card = (id, field, extra = {}) => Object.assign({
 const FIELDS = {
   data: [card(1, "data"), card(2, "data", { requirements: ["requires_citizenship"] }),
          card(3, "data", { kind: "internship" })],
-  software: [card(4, "software"), card(5, "software", { requirements: ["requires_clearance"] }),
+  software: [card(4, "software", { everify: true }), card(5, "software", { requirements: ["requires_clearance"] }),
              card(6, "software", { requirements: ["no_sponsor_opt_ok"] })],
+  science: [card(7, "science", { sponsorship: { signal: "strong", detail: "40 certified filings", certified: 40,
+                                                cap_exempt: "university", perm_certified: 5 } })],
 };
 const META = {
-  updated_at: now, open: 6, sources: ["greenhouse"], has_sponsorship_data: true,
-  fields: [{ id: "data", label: "Data & analytics", open: 3 }, { id: "software", label: "Software engineering", open: 3 }],
+  updated_at: now, open: 7, sources: ["greenhouse"], has_sponsorship_data: true,
+  fields: [{ id: "data", label: "Data & analytics", open: 3 }, { id: "software", label: "Software engineering", open: 3 },
+           { id: "science", label: "Science & research", open: 1 }],
 };
 const SKILLS = [{ name: "SQL", weight: 3 }, { name: "Python", weight: 3 }];
 const RULES = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "visa_rules.json"), "utf8"));
@@ -197,4 +200,24 @@ test("a student still in school sees the OPT window and the CPT pointer", async 
   [...p.w.document.querySelectorAll("#visacards button")].find((b) => /internships/i.test(b.textContent)).click();
   assert.ok(!p.$("#list").hidden);
   assert.deepStrictEqual(p.titles(), ["Job 3"]);
+});
+
+test("a university employer reads as no lottery; E-Verify and green card history are in the detail", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["science", "software"] }) });
+  const uni = [...p.w.document.querySelectorAll("#list .card")].find((c) => /Job 7/.test(c.textContent));
+  assert.match(uni.textContent, /No lottery/);
+  uni.click();
+  const d = p.$("#detail").textContent;
+  assert.match(d, /Likely cap-exempt/);
+  assert.match(d, /5 green card \(PERM\) applications certified/);
+  assert.match(d, /Check the official E-Verify list/);
+  [...p.w.document.querySelectorAll("#list .card")].find((c) => /Job 4/.test(c.textContent)).click();
+  assert.match(p.$("#detail").textContent, /says it uses E-Verify/);
+});
+
+test("a citizen sees none of the visa facts", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["science"] }) });
+  assert.ok(!/No lottery/.test(p.$("#list").textContent));
+  p.w.document.querySelector("#list .card").click();
+  assert.ok(!/E-Verify|cap-exempt|PERM/.test(p.$("#detail").textContent));
 });

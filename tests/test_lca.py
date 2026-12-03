@@ -156,3 +156,43 @@ def test_new_columns_survive_the_table(tmp_path, monkeypatch):
 
 def test_parse_socs_ignores_junk():
     assert parse_socs("15-2051:3;bad;15-1252:x;15-1252:2") == {"15-2051": 3, "15-1252": 2}
+
+
+# ---- PERM (green card) history and industry codes ----
+from jobradar.lca import _fold_perm, naics_code
+
+_PERM_COLS = ["EMP_BUSINESS_NAME", "CASE_STATUS", "EMP_NAICS", "DECISION_DATE"]
+_PERM_INDEX = {c: i for i, c in enumerate(_PERM_COLS)}
+
+
+@pytest.mark.parametrize("raw,code", [
+    (611310, "611310"), ("611310.0", "611310"), (" 541511 ", "541511"), (None, ""), ("n/a", ""),
+])
+def test_naics_code(raw, code):
+    assert naics_code(raw) == code
+
+
+def test_perm_cases_fold_into_the_same_employer(tmp_path, monkeypatch):
+    from jobradar import config as cfg, sponsorship
+
+    totals = _fold_rows(_row(name="Duke University"))
+    for status in ("Certified", "Certified-Expired", "Denied", "Withdrawn"):
+        _fold_perm(totals, ("DUKE UNIVERSITY", status, "611310", "2026-02-01"), _PERM_INDEX)
+    assert len(totals) == 1
+    agg = next(iter(totals.values()))
+    assert (agg.certified, agg.perm_certified, agg.perm_denied) == (1, 2, 1)
+
+    monkeypatch.setattr(cfg, "SPONSORS_CSV_GZ", tmp_path / "s.csv.gz")
+    write_table(totals)
+    sponsorship.employer_table.cache_clear()
+    stats = next(iter(sponsorship.employer_table().values()))
+    sponsorship.employer_table.cache_clear()
+    assert (stats.perm_certified, stats.naics) == (2, "611310")
+    assert sponsorship.cap_exempt_kind(stats) == "university"
+
+
+def test_a_perm_only_employer_is_kept():
+    totals = _dd(Agg)
+    _fold_perm(totals, ("Small Lab LLC", "Certified", "541715", "2026-02-01"), _PERM_INDEX)
+    agg = next(iter(totals.values()))
+    assert (agg.certified, agg.perm_certified, agg.naics.most_common(1)[0][0]) == (0, 1, "541715")

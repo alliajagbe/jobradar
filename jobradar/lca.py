@@ -59,7 +59,13 @@ def soc_base(value: object) -> str:
 WANTED = {
     "EMPLOYER_NAME", "CASE_STATUS", "VISA_CLASS", "SOC_CODE",
     "WORKSITE_STATE", "WAGE_RATE_OF_PAY_FROM", "DECISION_DATE", "PW_WAGE_LEVEL",
+    "NAICS_CODE",
 }
+
+# PERM (green card labor certification) disclosure columns, from DOL's record
+# layout for FY2026. The employer's FEIN is withheld from the public file, so
+# PERM joins on the employer name, through the same normalizer as the LCAs.
+PERM_WANTED = {"EMP_BUSINESS_NAME", "CASE_STATUS", "EMP_NAICS", "DECISION_DATE"}
 
 # The LCA file covers three visa classes. Only H-1B is the one most students
 # will need; E-3 (Australians) and H-1B1 (Chileans, Singaporeans) are counted
@@ -102,8 +108,8 @@ def is_entry_wage(value: object) -> bool:
     return text in {"I", "II", "LEVEL I", "LEVEL II", "1", "2"}
 
 
-def find_lca_files() -> list[tuple[str, str]]:
-    """Scrape the performance page for LCA disclosure links.
+def find_lca_files(kind: str = "LCA") -> list[tuple[str, str]]:
+    """Scrape the performance page for LCA (or PERM) disclosure links.
 
     Scraped rather than hardcoded because DOL moves these between /media/ and
     /sites/dolgov/files/ETA/oflc/pdfs/ without warning, and a hardcoded URL
@@ -112,7 +118,7 @@ def find_lca_files() -> list[tuple[str, str]]:
     response = httpx.get(PERFORMANCE_PAGE, timeout=60, follow_redirects=True)
     response.raise_for_status()
     found: dict[str, str] = {}
-    for href in re.findall(r'href="([^"]*LCA_Disclosure_Data[^"]*\.xlsx)"', response.text):
+    for href in re.findall(r'href="([^"]*' + kind + r'_Disclosure_Data[^"]*\.xlsx)"', response.text):
         url = href if href.startswith("http") else "https://www.dol.gov" + href
         url = url.replace("dol.gov//", "dol.gov/")
         name = url.rsplit("/", 1)[-1]
@@ -182,12 +188,19 @@ class Agg:
     e3_certified: int = 0
     h1b1_certified: int = 0
     socs: Counter = field(default_factory=Counter)     # H-1B certified by SOC
+    naics: Counter = field(default_factory=Counter)    # filings by NAICS code
+    perm_certified: int = 0     # green card labor certifications
+    perm_denied: int = 0
 
 
-def ingest(paths: list, *, progress=None, row_limit: int | None = None) -> dict[str, Agg]:
+def ingest(paths: list, *, progress=None, row_limit: int | None = None,
+           totals: dict[str, Agg] | None = None, perm: bool = False) -> dict[str, Agg]:
+    """Fold LCA files, or PERM files with perm=True, into `totals`."""
     from openpyxl import load_workbook
 
-    totals: dict[str, Agg] = defaultdict(Agg)
+    totals = defaultdict(Agg) if totals is None else totals
+    wanted, name_col = (PERM_WANTED, "EMP_BUSINESS_NAME") if perm else (WANTED, "EMPLOYER_NAME")
+    fold = _fold_perm if perm else _fold
     for path in paths:
         if progress:
             progress(f"  reading {path.name}")
@@ -196,15 +209,15 @@ def ingest(paths: list, *, progress=None, row_limit: int | None = None) -> dict[
         rows = sheet.iter_rows(values_only=True)
         header = next(rows)
         index = {str(name).strip().upper(): i for i, name in enumerate(header) if name}
-        missing = WANTED - set(index)
-        if "EMPLOYER_NAME" in missing or "CASE_STATUS" in missing:
+        missing = wanted - set(index)
+        if name_col in missing or "CASE_STATUS" in missing:
             raise RuntimeError(f"{path.name}: missing required columns {sorted(missing)}")
         if progress and missing:
             progress(f"    note: columns absent in this file: {sorted(missing)}")
 
         for count, row in enumerate(rows, 1):
             try:
-                _fold(totals, row, index)
+                fold(totals, row, index)
             except (IndexError, TypeError, ValueError):
                 continue        # one malformed row must not end a 700k-row file
             if progress and count % 100_000 == 0:
@@ -262,6 +275,44 @@ def _fold(totals: dict[str, Agg], row, index: dict[str, int]) -> None:
     if state:
         agg.states.add(str(state).strip().upper())
 
+    code = naics_code(cell("NAICS_CODE"))
+    if code:
+        agg.naics[code] += 1
+
+
+def naics_code(value: object) -> str:
+    """The digits of a NAICS code; Excel may hand it over as 611310.0."""
+    text = str(value or "").strip()
+    if text.endswith(".0"):
+        text = text[:-2]
+    return text if text.isdigit() else ""
+
+
+def _fold_perm(totals: dict[str, Agg], row, index: dict[str, int]) -> None:
+    """One PERM case. "Certified-Expired" was certified: the employer did
+    sponsor, the worker just did not file the next step within 180 days."""
+    def cell(name):
+        i = index.get(name)
+        return row[i] if i is not None and i < len(row) else None
+
+    raw_name = cell("EMP_BUSINESS_NAME")
+    if not raw_name:
+        return
+    key = employer_norm(str(raw_name))
+    if not key:
+        return
+    agg = totals[key]
+    if not agg.display_name:
+        agg.display_name = str(raw_name).strip()
+    outcome = case_outcome(cell("CASE_STATUS"))
+    if outcome == "certified":
+        agg.perm_certified += 1
+    elif outcome == "denied":
+        agg.perm_denied += 1
+    code = naics_code(cell("EMP_NAICS"))
+    if code:
+        agg.naics[code] += 1
+
 
 def format_socs(counts) -> str:
     """"15-1252:40;15-2051:12", most filed first. Read back by parse_socs."""
@@ -284,18 +335,21 @@ def write_table(totals: dict[str, Agg], *, top: int = 100_000) -> int:
     filings from firms nobody is applying to, and shipping 600k rows into the
     repository for them is not worth the diff noise.
     """
-    ranked = sorted(totals.items(), key=lambda kv: -kv[1].certified)[:top]
+    ranked = sorted(totals.items(), key=lambda kv: -(kv[1].certified + kv[1].perm_certified))[:top]
     config.SPONSORS_CSV_GZ.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(config.SPONSORS_CSV_GZ, "wt", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["norm_name", "display_name", "certified", "analyst_certified",
                          "denied", "last_decision", "states", "withdrawn",
-                         "entry_certified", "e3_certified", "h1b1_certified", "socs"])
+                         "entry_certified", "e3_certified", "h1b1_certified", "socs",
+                         "naics", "perm_certified", "perm_denied"])
         for key, agg in ranked:
             writer.writerow([key, agg.display_name, agg.certified, agg.analyst_certified,
                              agg.denied, agg.last_decision, ",".join(sorted(agg.states)),
                              agg.withdrawn, agg.entry_certified, agg.e3_certified,
-                             agg.h1b1_certified, format_socs(agg.socs)])
+                             agg.h1b1_certified, format_socs(agg.socs),
+                             agg.naics.most_common(1)[0][0] if agg.naics else "",
+                             agg.perm_certified, agg.perm_denied])
     return len(ranked)
 
 

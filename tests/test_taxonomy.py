@@ -500,3 +500,30 @@ def test_internship_titles_find_their_field(title, tier, field):
 
 def test_an_internship_outside_stem_is_not_matched():
     assert title_tier(title_norm("Marketing Intern")).tier is None
+
+
+@pytest.mark.parametrize("text,yes", [
+    ("We participate in E-Verify.", True),
+    ("Company X is an E-Verify employer.", True),
+    ("This employer participates in Everify and will provide the SSA and DHS with information.", True),
+    ("We do not participate in E-Verify.", False),
+    ("We are not currently enrolled in E-Verify.", False),
+    ("We verify your identity on day one.", False),
+    ("", False),
+])
+def test_mentions_everify(text, yes):
+    from jobradar import taxonomy
+    from jobradar import normalize
+    assert taxonomy.mentions_everify(normalize.sentences(text)) is yes
+
+
+@pytest.mark.parametrize("raw,where", [
+    ("Remote, Ontario", "foreign"),
+    ("Remote, British Columbia", "foreign"),
+    ("Montréal, Quebec", "foreign"),
+    ("Ontario, CA", "us"),
+    ("Ontario, Oregon", "us"),
+])
+def test_canadian_provinces(raw, where):
+    from jobradar.normalize import _classify
+    assert _classify(raw) == where

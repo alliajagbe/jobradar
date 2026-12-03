@@ -107,9 +107,10 @@ def cmd_discover(args: argparse.Namespace) -> int:
         _log("No sponsorship data. Run `python -m jobradar sponsorship` first.")
         return 1
 
-    ranked = sorted(employers.values(), key=lambda e: -e.analyst_certified)
+    # Every STEM field now, so rank by all H-1B filings, not analyst ones.
+    ranked = sorted(employers.values(), key=lambda e: -e.certified)
     companies = [e.display_name for e in ranked[:args.top]]
-    _log(f"probing {len(companies)} top analyst sponsors")
+    _log(f"probing {len(companies)} top H-1B sponsors")
 
     found, probes = discover(
         companies, max_probes=args.max_probes,
@@ -141,6 +142,18 @@ def cmd_sponsorship(args: argparse.Namespace) -> int:
         paths.append(lca.download(url, name, progress=_log))
 
     totals = lca.ingest(paths, progress=_log, row_limit=args.row_limit)
+
+    # Green card (PERM) history, folded into the same employers. Optional: a
+    # PERM file DOL has moved must not cost the H-1B table.
+    perm_files = lca.latest_per_year(lca.find_lca_files("PERM"), years=args.years)
+    if perm_files:
+        _log("ingesting PERM (green card) files:")
+        for name, url in perm_files:
+            _log(f"  {name}")
+            paths.append(path := lca.download(url, name, progress=_log))
+            lca.ingest([path], progress=_log, row_limit=args.row_limit, totals=totals, perm=True)
+    else:
+        _log("no PERM files found on the DOL performance page; skipping green card history")
     _log("")
     lca.verify(totals, progress=_log)
     written = lca.write_table(totals)

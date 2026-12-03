@@ -652,12 +652,21 @@ function cardNode(card, i) {
   const a = ageDays(card);
   if (a !== null) sub.appendChild(el("span", null, a === 0 ? "today" : a + "d ago"));
 
-  // At most three labels: the sponsorship history if the reader needs it, the
-  // job type if it is not ordinary full-time, and any requirement.
-  if (card.sponsorship && JobScore.needsSponsorship(PROFILE)) sub.appendChild(sponsorChip(card.sponsorship));
-  if (card.kind && card.kind !== "full-time") sub.appendChild(el("span", "chip kind", KIND_LABELS[card.kind] || card.kind));
+  // At most three labels, in this order: the sponsorship history if the
+  // reader needs it, "no lottery" for a likely cap-exempt employer, the job
+  // type if it is not ordinary full-time, and any requirement.
+  const labels = [];
+  const needs = JobScore.needsSponsorship(PROFILE);
+  if (card.sponsorship && needs) labels.push(sponsorChip(card.sponsorship));
+  if (needs && card.sponsorship && card.sponsorship.cap_exempt) {
+    const c = el("span", "chip strong", "No lottery");
+    c.title = "Likely cap-exempt: it files as a university, and universities can hire on H-1B all year without the lottery.";
+    labels.push(c);
+  }
+  if (card.kind && card.kind !== "full-time") labels.push(el("span", "chip kind", KIND_LABELS[card.kind] || card.kind));
   const req = JobProfile.requirementLabels(card)[0];
-  if (req) sub.appendChild(el("span", "chip req" + (JobProfile.hiddenReason(card, PROFILE) ? " hidden" : ""), req));
+  if (req) labels.push(el("span", "chip req" + (JobProfile.hiddenReason(card, PROFILE) ? " hidden" : ""), req));
+  labels.slice(0, 3).forEach((n) => sub.appendChild(n));
   if (card.added) sub.appendChild(el("span", "chip mine", "added by you"));
   const qs = QUEUE_STATUS[card.dedupe_key];
   if (qs) sub.appendChild(el("span", "chip q-" + qs.status, "resume " + qs.status));
@@ -863,6 +872,28 @@ function renderDetail(card) {
     spSec.appendChild(el("p", "note", "Also filed: " + [
       sp.e3_certified ? sp.e3_certified + " E-3 (Australia)" : "",
       sp.h1b1_certified ? sp.h1b1_certified + " H-1B1 (Chile, Singapore)" : ""].filter(Boolean).join(", ") + "."));
+  }
+  if (sp.cap_exempt) {
+    spSec.appendChild(el("p", "note good", "Likely cap-exempt. It files as a college or university, and "
+      + "universities can file H-1B petitions at any time of year, with no lottery. Confirm with the "
+      + "employer: a for-profit school or affiliate may not be exempt."));
+  }
+  if (sp.perm_certified) {
+    spSec.appendChild(el("p", "note", sp.perm_certified + " green card (PERM) application"
+      + (sp.perm_certified === 1 ? "" : "s") + " certified in recent years."));
+  } else if (sp.perm_certified === 0 && sp.certified) {
+    spSec.appendChild(el("p", "note", "No green card (PERM) applications on record in recent years."));
+  }
+  if (PROFILE.sponsorship !== "other_visa") {
+    const ev = el("p", "note");
+    if (card.everify) ev.textContent = "The posting says it uses E-Verify, which a STEM OPT employer must.";
+    else {
+      ev.appendChild(document.createTextNode("STEM OPT needs an E-Verify employer, and this posting does not say. "));
+      const a = el("a", null, "Check the official E-Verify list");
+      a.href = "https://www.e-verify.gov/e-verify-employer-search"; a.target = "_blank"; a.rel = "noopener";
+      ev.appendChild(a); ev.appendChild(document.createTextNode("."));
+    }
+    spSec.appendChild(ev);
   }
   if (sp.match_method && sp.match_method !== "no-data" && sp.certified != null) {
     spSec.appendChild(el("p", "note",

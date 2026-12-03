@@ -39,6 +39,9 @@ class EmployerStats:
     e3_certified: int = 0
     h1b1_certified: int = 0
     socs: tuple = ()        # ((soc, certified), ...) most filed first
+    naics: str = ""         # the industry code it files under most
+    perm_certified: int = 0
+    perm_denied: int = 0
 
     def soc_certified(self, codes) -> int:
         """H-1B certified filings in any of these six-digit SOC codes."""
@@ -63,6 +66,9 @@ def merge_stats(key: str, display_name: str, found: list["EmployerStats"]) -> "E
         e3_certified=sum(e.e3_certified for e in found),
         h1b1_certified=sum(e.h1b1_certified for e in found),
         socs=tuple(sorted(socs.items(), key=lambda kv: (-kv[1], kv[0]))),
+        naics=max(found, key=lambda e: e.certified + e.perm_certified).naics,
+        perm_certified=sum(e.perm_certified for e in found),
+        perm_denied=sum(e.perm_denied for e in found),
     )
 
 
@@ -117,13 +123,17 @@ def employer_table() -> dict[str, EmployerStats]:
                 e3_certified=int(row.get("e3_certified") or 0),
                 h1b1_certified=int(row.get("h1b1_certified") or 0),
                 socs=tuple(parse_socs(row.get("socs") or "").items()),
+                naics=row.get("naics") or "",
+                perm_certified=int(row.get("perm_certified") or 0),
+                perm_denied=int(row.get("perm_denied") or 0),
             )
             current = merged.get(key)
             if current is None:
                 merged[key] = incoming
                 continue
             # Keep the spelling of whichever variant files the most.
-            name = (current.display_name if current.certified >= incoming.certified
+            name = (current.display_name
+                    if current.certified + current.perm_certified >= incoming.certified + incoming.perm_certified
                     else incoming.display_name)
             merged[key] = merge_stats(key, name, [current, incoming])
     return merged
@@ -160,6 +170,8 @@ class Signal:
     e3_certified: int | None = None
     h1b1_certified: int | None = None
     last_decision: str | None = None
+    perm_certified: int | None = None
+    cap_exempt: str | None = None       # "university" when likely, else None
 
     def as_dict(self) -> dict:
         return {
@@ -173,7 +185,22 @@ class Signal:
             "withdrawn": self.withdrawn, "denied": self.denied,
             "e3_certified": self.e3_certified, "h1b1_certified": self.h1b1_certified,
             "last_decision": self.last_decision,
+            "perm_certified": self.perm_certified, "cap_exempt": self.cap_exempt,
         }
+
+
+# Colleges, universities and professional schools. Institutions of higher
+# education are exempt from the H-1B cap (as are their affiliated nonprofits and
+# nonprofit or government research organizations, which no industry code picks
+# out reliably). This says "likely": a for-profit school files under 611310
+# too, so the page tells the reader to confirm.
+CAP_EXEMPT_NAICS = ("6113",)
+
+
+def cap_exempt_kind(stats: "EmployerStats | None") -> str | None:
+    if stats and stats.naics.startswith(CAP_EXEMPT_NAICS):
+        return "university"
+    return None
 
 
 def field_certified(stats: EmployerStats | None, soc_codes) -> int | None:
@@ -227,6 +254,8 @@ def resolve(
         e3_certified=stats.e3_certified if stats else None,
         h1b1_certified=stats.h1b1_certified if stats else None,
         last_decision=(stats.last_decision or None) if stats else None,
+        perm_certified=stats.perm_certified if stats else None,
+        cap_exempt=cap_exempt_kind(stats),
     )
 
     if verdict in REFUSALS:

@@ -1,7 +1,8 @@
 name: Load sponsorship data
 
 # Quarterly at most. Downloads roughly 250MB of Department of Labor H-1B filing
-# data per fiscal year and compacts it to data/sponsors.csv.gz. Runs here rather
+# data per fiscal year, plus the smaller PERM (green card) files, and compacts
+# both to data/sponsors.csv.gz. Runs here rather
 # than on a laptop precisely because of that download.
 on:
   workflow_dispatch:

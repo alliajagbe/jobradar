@@ -238,7 +238,9 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
     # needing citizenship or a clearance is a good job for a US citizen, and
     # one refusing H-1B is fine for someone on OPT today. The page decides
     # what to hide from the reader's own answer to "do you need sponsorship?".
-    verdict = taxonomy.sponsorship_text_verdict(normalize.sentences(text))
+    sentences = normalize.sentences(text)
+    verdict = taxonomy.sponsorship_text_verdict(sentences)
+    everify = taxonomy.mentions_everify(sentences)
     requirements = [verdict.verdict] if verdict.verdict in sponsorship.REFUSALS else []
 
     min_years = taxonomy.min_years_required(text)
@@ -301,6 +303,7 @@ def _build(board, source, posting, title_n, match, *, preferred, profile_skills,
         "field": match.field,
         "kind": taxonomy.job_kind(title_n),
         "requirements": requirements,
+        "everify": everify,
         "sponsorship": signal.as_dict(),
         "status": "dropped" if drop_reason else "open",
         "drop_reason": drop_reason,

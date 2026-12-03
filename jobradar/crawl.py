@@ -196,8 +196,9 @@ def live_boards(
     """Fetch each candidate board and keep the ones carrying a target role.
 
     A token is kept only if at least one of its live postings passes the title
-    gate. Most boards on these platforms belong to companies that never hire
-    analysts, and carrying them costs a request on every refresh forever.
+    gate, which now admits every STEM field. Most boards on these platforms
+    belong to companies that never hire for any of them, and carrying those
+    costs a request on every refresh forever.
     """
     sources = build_sources()
     work = [

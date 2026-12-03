@@ -136,7 +136,7 @@ def probe_workday(tenant: str, *, wd_range=range(1, 13), progress=None):
         try:
             response = http.request("POST", url, json={"limit": 1, "offset": 0,
                                                        "appliedFacets": {},
-                                                       "searchText": "analyst"},
+                                                       "searchText": ""},
                                     headers=_HEADERS)
         except SourceError:
             continue

@@ -662,3 +662,4 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 .vcard.late .meter span { background: #a1462d; }
 .visafoot { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 @media (max-width: 1040px) { .visa { grid-column: 1 / -1; padding: 14px; } }
+.note.good { color: var(--accent); }

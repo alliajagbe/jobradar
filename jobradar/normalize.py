@@ -379,7 +379,16 @@ def _split_parts(raw: str) -> list[str]:
 
 # Place names that are both a foreign country and a US state. Only Georgia,
 # but it is a real US job market and the collision cost real postings.
-_AMBIGUOUS_FOREIGN = frozenset({"georgia"})
+_AMBIGUOUS_FOREIGN = frozenset({"georgia", "ontario"})
+
+# Canadian provinces. Boards often write "Remote, Ontario" with no country, and
+# without these such postings read as unknown and stayed in a US feed. Ontario
+# is also a city in California and Oregon, so it is ambiguous like Georgia:
+# "Ontario, CA" stays American.
+_FOREIGN = _FOREIGN | frozenset({
+    "ontario", "quebec", "québec", "alberta", "manitoba", "saskatchewan", "nova scotia",
+    "new brunswick", "newfoundland", "prince edward island", "british columbia", "yukon", "nunavut",
+})
 
 
 def _classify(part: str) -> str:
@@ -420,6 +429,11 @@ def _classify(part: str) -> str:
             re.search(rf"(?<![a-z]){re.escape(c)}(?![a-z])", low) for c in _US_CITIES
         ) or any(
             re.search(rf"(?<![A-Za-z]){code}(?![A-Za-z])", part) for code in _STATE_CODES
+        ) or any(
+            # "Ontario, Oregon". A state name counts, except the ambiguous one
+            # itself: "Tbilisi, Georgia" must not vouch for itself.
+            re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z])", low)
+            for name in _STATES if name not in matched
         )
         if not american:
             return "foreign"
