@@ -192,7 +192,13 @@
 
   <section class="outreach" id="outreach" hidden>
     <details class="schoolbox" id="schoolbox">
-      <summary id="schoolsummary">Tell us your school, to find alumni</summary>
+      <summary>
+        <span class="boxicon" aria-hidden="true"><svg class="ico" viewBox="0 0 16 16"><path d="M1.5 6 8 3l6.5 3L8 9 1.5 6Z M4 7.3v3.2c0 .9 1.8 2 4 2s4-1.1 4-2V7.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+        <strong>Alumni &amp; drafting context</strong>
+        <span class="sep" aria-hidden="true">·</span>
+        <span id="schoolsummary" class="muted">Add your school, LinkedIn, and a one-line bio to personalize outreach drafts · Stored locally</span>
+        <span class="btn configbtn" aria-hidden="true">Configure</span>
+      </summary>
       <form id="schoolform" class="schoolform" autocomplete="off">
         <label>Your school <input id="s_school" placeholder="e.g. Georgia Tech" spellcheck="false"></label>
         <label>Its LinkedIn page <span class="muted">(optional)</span>
@@ -206,22 +212,40 @@
       <p class="note">Stays in this browser. Used to search for alumni and to write the
         drafting prompts; never sent anywhere.</p>
     </details>
-    <div class="trackerhead">
-      <span id="outreachsummary" class="muted"></span>
+    <div class="sectionhead">
+      <h2 class="minorhead">Activity overview</h2>
+      <span class="barspacer"></span>
       <button class="btn" id="outreachdueonly" hidden></button>
-      <button class="btn" id="outreachcsv">Export CSV</button>
+      <button class="btn" id="outreachcsv" type="button">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export CSV</button>
     </div>
+    <div class="stats five" aria-hidden="true">
+      <div class="stat"><span>Sent today</span><b class="mono" id="os-today">0</b><em class="mono" id="os-due"></em></div>
+      <div class="stat"><span>Total contacts</span><b class="mono" id="os-total">0</b></div>
+      <div class="stat"><span>This week</span><b class="mono" id="os-week">0</b></div>
+      <div class="stat"><span>Awaiting reply</span><b class="mono" id="os-waiting">0</b></div>
+      <div class="stat"><span>Reply rate</span><b class="mono"><span id="os-rate">0%</span> <em id="os-replied">· 0 replied</em></b></div>
+    </div>
+    <p id="outreachsummary" class="srOnly" aria-live="polite"></p>
 
     <!-- Candidates found by `jobradar contacts`. Deliberately a separate list
          from the table below: these are people suggested, not people written
          to. Promoting one is an explicit act, so the reply rates underneath
          only ever count messages actually sent. -->
-    <section class="candidates" id="candidates">
+    <section class="candidates" id="candidates" aria-labelledby="waysin">
       <div class="candhead">
-        <span id="candidatessummary" class="muted"></span>
-        <button class="btn" id="candidatesreload" hidden>Reload</button>
-        <button class="btn owneronly" id="candidateschoose" hidden>Choose CSV</button>
-        <button class="btn ghost" id="candidateshide" hidden></button>
+        <h2 id="waysin">Find ways in</h2>
+        <span id="candidatessummary" class="chip strong"></span>
+        <span class="barspacer"></span>
+        <button class="btn" id="candidatesreload" hidden>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Reload</button>
+        <button class="btn owneronly" id="candidateschoose" hidden>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5.5L12.5 5v9.2H4Z M9.3 1.8V5.2h3.2M8.2 7.5v4.3M6.2 9.8l2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          Import CSV</button>
+        <button class="btn iconbtn" id="candidateshide" type="button" hidden aria-expanded="true" aria-label="Hide the contacts list">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <input type="file" id="candidatesfile" accept=".csv,text/csv" hidden>
       </div>
 
@@ -268,13 +292,16 @@
            search API, so these are precisely targeted searches she completes
            by clicking, ordered by how well they actually convert. -->
       <form class="candsearch" id="compsearch" autocomplete="off">
-        <input id="q_company" placeholder="Which company? e.g. Gotion" spellcheck="false"
-               list="companylist" required>
-        <datalist id="companylist"></datalist>
-        <div class="candopts">
-          <span class="note" id="compcount"></span>
-          <button class="btn" type="submit" id="c_go">Find ways in</button>
+        <div class="searchline">
+          <label class="searchbox small">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input id="q_company" placeholder="Which company? e.g. Stripe, Gotion…" spellcheck="false"
+                   list="companylist" required aria-label="Company">
+          </label>
+          <button class="btn primary" type="submit" id="c_go">Find ways in</button>
         </div>
+        <datalist id="companylist"></datalist>
+        <p class="note" id="compcount"></p>
       </form>
       <div id="compsaved" class="compsaved"></div>
       <div id="comppaths" class="comppaths" hidden></div>
@@ -322,6 +349,11 @@
         file by hand.</p>
     </section>
 
+    <section class="logcard" aria-labelledby="loghead">
+    <div class="loghead">
+      <h2 id="loghead">Outreach log</h2>
+      <span class="mono muted small">Stored in browser only</span>
+    </div>
     <form class="outreachadd" id="outreachform" autocomplete="off">
       <input id="o_person" placeholder="Name" required spellcheck="false">
       <input id="o_org" placeholder="Organisation" required spellcheck="false">
@@ -330,8 +362,10 @@
       <select id="o_channel" title="How you reached them"></select>
       <input id="o_hook" placeholder="The specific thing you referenced" spellcheck="false">
       <input id="o_link" type="url" placeholder="Profile or paper link" spellcheck="false">
-      <input id="o_sent" type="date" title="Date sent">
-      <button class="btn" type="submit">Log it</button>
+      <div class="last">
+        <input id="o_sent" type="date" title="Date sent" aria-label="Date sent">
+        <button class="btn primary" type="submit">Log outreach</button>
+      </div>
     </form>
 
     <!-- The follow-up is where a large share of replies come from, so overdue
@@ -349,11 +383,13 @@
 
     <div id="outreachpools" class="poolstats"></div>
 
-    <p class="note" id="outreachempty" hidden>No outreach logged yet. Add the
-      first person above. Pool and hook are the two fields worth filling
-      honestly: they are what tell you later which approach is working.</p>
-    <p class="note">Stored in this browser only, like the tracker. Nothing here
-      is in the repository.</p>
+    <div class="emptystate" id="outreachempty" hidden>
+      <span class="boxicon" aria-hidden="true"><svg class="ico" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m2.5 4.5 5.5 4 5.5-4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>
+      <h3>No outreach logged yet</h3>
+      <p>Log your first contact above. Pool and hook are the two fields worth filling
+        honestly: they show you which approach gets replies.</p>
+    </div>
+    </section>
   </section>
 
   <section class="resume" id="resume" hidden aria-labelledby="resumetitle">

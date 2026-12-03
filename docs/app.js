@@ -1252,7 +1252,7 @@ function wire() {
     $("#o_pool").appendChild(opt);
   }
   for (const c of CHANNELS) {
-    const opt = el("option", null, c);
+    const opt = el("option", null, c.charAt(0).toUpperCase() + c.slice(1));
     opt.value = c;
     $("#o_channel").appendChild(opt);
   }
@@ -2045,6 +2045,13 @@ function renderOutreach() {
     + ` · ${rows.length} contact${rows.length === 1 ? "" : "s"}`
     + ` · ${thisWeek} this week · ${waiting} awaiting reply`
     + ` · ${replied} replied (${rate}%)`;
+  $("#os-today").textContent = sentToday;
+  $("#os-due").textContent = due.length ? due.length + " to follow up" : "";
+  $("#os-total").textContent = rows.length;
+  $("#os-week").textContent = thisWeek;
+  $("#os-waiting").textContent = waiting;
+  $("#os-rate").textContent = rate + "%";
+  $("#os-replied").textContent = "· " + replied + " replied";
 
   const toggle = $("#outreachdueonly");
   toggle.hidden = due.length === 0;
@@ -2849,7 +2856,8 @@ function renderSchool() {
   $("#s_dir").value = PROFILE.schoolDirectory;
   $("#s_pitch").value = PROFILE.pitch;
   $("#schoolsummary").textContent = PROFILE.school
-    ? "Your school: " + PROFILE.school + " (change)" : "Tell us your school, to find alumni";
+    ? [PROFILE.school, PROFILE.schoolSlug && "LinkedIn set", PROFILE.pitch && "bio set", "Stored locally"].filter(Boolean).join(" · ")
+    : "Add your school, LinkedIn, and a one-line bio to personalize outreach drafts · Stored locally";
   $("#schoolbox").open = !PROFILE.school;
   const dir = JobOutreach.safeUrl(PROFILE.schoolDirectory);
   const src = $("#pastesource");
@@ -2905,7 +2913,8 @@ function renderSavedCompanies() {
     box.appendChild(el("p", "note", "Save jobs on the Jobs tab and their companies appear here."));
     return;
   }
-  box.appendChild(el("span", "muted", "From your saved jobs: "));
+  const total = savedCompanies().length;
+  box.appendChild(el("span", "muted label", `From your ${total} tracked compan${total === 1 ? "y" : "ies"}:`));
   names.forEach((n) => {
     const b = el("button", "chipbtn", n);
     b.type = "button";
@@ -3095,6 +3104,7 @@ function renderCandidates() {
 
   const total = Object.keys(candidates).length;
   const exempt = rows.filter((c) => c.cap === "exempt").length;
+  $("#candidatessummary").hidden = !rows.length;
   $("#candidatessummary").textContent = rows.length
     ? `${rows.length} contact${rows.length === 1 ? "" : "s"} to write to`
       + (exempt ? ` · ${exempt} cap-exempt` : "")
@@ -3103,7 +3113,9 @@ function renderCandidates() {
 
   const hide = $("#candidateshide");
   hide.hidden = rows.length === 0;
-  hide.textContent = CAND_HIDDEN ? "Show" : "Hide";
+  hide.setAttribute("aria-expanded", CAND_HIDDEN ? "false" : "true");
+  hide.setAttribute("aria-label", CAND_HIDDEN ? "Show the contacts list" : "Hide the contacts list");
+  hide.title = hide.getAttribute("aria-label");
   $("#candidatesreload").hidden = !HELPER_UP;
   $("#candidatestable").hidden = rows.length === 0 || CAND_HIDDEN;
   // The explainer is for an empty list, not for a list you chose to collapse,

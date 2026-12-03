@@ -342,3 +342,22 @@ test("the tracker: stat cards, filters, and a status you can change in place", a
   assert.strictEqual(rows().length, 0);
   assert.ok(!p.$("#trackernomatch").hidden);
 });
+
+test("outreach: the five counts, the school line, and the log card", async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const p = await page({
+    "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["data"], school: "Example State" }),
+    "jobradar.outreach.v1": JSON.stringify({
+      a: { id: "a", person: "Ana", org: "Co 1", pool: "alumni", channel: "email", sent: today, followup: "2099-01-01", stage: "sent" },
+      b: { id: "b", person: "Ben", org: "Co 2", pool: "alumni", channel: "email", sent: today, followup: "2099-01-01", stage: "replied" },
+    }),
+  });
+  await p.w.eval("showView('outreach')");
+  await p.settle();
+  const t = (id) => p.$("#" + id).textContent;
+  assert.deepStrictEqual([t("os-today"), t("os-total"), t("os-week"), t("os-waiting"), t("os-rate"), t("os-replied")],
+                         ["2", "2", "2", "1", "50%", "· 1 replied"]);
+  assert.match(t("schoolsummary"), /^Example State · .*Stored locally$/);
+  assert.ok(p.$("#outreachempty").hidden && !p.$("#outreachtable").hidden);
+  assert.ok([...p.w.document.querySelectorAll("#o_channel option")].some((o) => o.value === "email" && o.textContent === "Email"));
+});
