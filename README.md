@@ -86,8 +86,14 @@ posted, location); **Filters** opens the rest. Each card has a status pill
 (Interested, Applied, Interviewing, Offer, Rejected, Hidden), **Tailor Resume**,
 and **View Details**, which opens the job in a side panel with the reasons for
 its score. Statuses save in that browser and never reach the repository.
-**Export / Import** writes a JSON backup or merges one back in, and switches the
-theme between your system's, light and dark.
+**Export / Import** writes a JSON backup or merges one back in. The sun and moon
+button beside it switches between light and dark; the page follows your system
+until you choose, and the menu offers to go back to following it.
+
+The **Tracker** tab counts what you track, the resumes produced, and what is
+completed or pending. Filter it by company, role or city, by resume state or by
+status; change a status or the process in place; hide completed rows; and
+export it as CSV.
 
 `j` and `k` move, `Enter` opens the details, `o` opens the posting, `a` marks
 applied, `s` interested, `x` hides, `Esc` closes, `/` searches, `?` lists the keys.

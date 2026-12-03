@@ -350,7 +350,8 @@ setTimeout(() => {
       check("tracker has rows", rows.length > 0, rows.length + " rows");
       const cells = rows.map(r => [...r.children].map(c => c.textContent));
       const flat = cells.map(c => c.join("|")).join("  ");
-      check("eight columns per row", cells.every(c => c.length === 8),
+      // City and state share one Location column now.
+      check("seven columns per row", cells.every(c => c.length === 7),
             cells[0] ? cells[0].join(" | ") : "none");
 
       // --- the Process column ---
@@ -401,10 +402,11 @@ setTimeout(() => {
       exported = lastBlob;
 
       // The toggle brings them back.
-      const toggle = $("#trackershowdone");
-      check("the toggle offers to show them", !toggle.hidden && /Show 1 completed/.test(toggle.textContent),
-            toggle.textContent);
-      toggle.dispatchEvent(new w.Event("click", {bubbles:true}));
+      const toggle = $("#trackerhidedone");
+      check("the switch says completed rows are hidden",
+            !$("#trackershowdone").hidden && toggle.checked && $("#st-done").textContent === "1",
+            $("#trackershowdone").textContent + " / " + $("#st-done").textContent);
+      toggle.click();
       check("showing completed restores the row",
             q("#trackertable tbody tr").length === rowsBefore,
             q("#trackertable tbody tr").length + " of " + rowsBefore + " rows");

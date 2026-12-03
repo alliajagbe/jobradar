@@ -1184,10 +1184,14 @@ function wire() {
     pills.forEach((d) => { if (d.open && !d.contains(e.target)) d.open = false; });
   });
   document.querySelectorAll(".menupanel button").forEach((b) => b.addEventListener("click", () => { $("#menu").open = false; }));
-  $("#themebtn").addEventListener("click", () => {
-    const order = ["system", "light", "dark"];
-    applyTheme(order[(order.indexOf(themeChoice()) + 1) % order.length]);
-  });
+  // One button flips light and dark; the menu offers going back to the system's.
+  $("#themetoggle").addEventListener("click", () => applyTheme(effectiveTheme() === "dark" ? "light" : "dark"));
+  $("#themebtn").addEventListener("click", () => applyTheme("system"));
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => { if (themeChoice() === "system") applyTheme("system"); };
+    if (mq.addEventListener) mq.addEventListener("change", follow);
+  }
   const about = $("#about");
   $("#aboutbtn").addEventListener("click", () => about.showModal());
   $("#aboutclose").addEventListener("click", () => about.close());
@@ -1448,7 +1452,15 @@ function wire() {
       renderTracker();
     });
   });
-  $("#trackershowdone").addEventListener("click", () => setShowDone(!SHOW_DONE));
+  $("#trackerhidedone").addEventListener("change", (e) => setShowDone(!e.target.checked));
+  $("#trackerq").addEventListener("input", (e) => { TRACK_FILTER.q = e.target.value; renderTracker(); });
+  $("#trackerresume").addEventListener("change", (e) => { TRACK_FILTER.resume = e.target.value; renderTracker(); });
+  ["", ...STATUSES].forEach((st) => {
+    if (!st) return;
+    const o = el("option", null, STATUS_LABELS[st] || st); o.value = st; $("#trackerstatus").appendChild(o);
+  });
+  const none = el("option", null, "No status"); none.value = "none"; $("#trackerstatus").appendChild(none);
+  $("#trackerstatus").addEventListener("change", (e) => { TRACK_FILTER.status = e.target.value; renderTracker(); });
   $("#trackercsv").addEventListener("click", () => {
     const blob = new Blob([trackerCsv()], { type: "text/csv" });
     const a = el("a");
@@ -1551,11 +1563,21 @@ function themeChoice() {
   try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : "system"; }
   catch { return "system"; }
 }
+function effectiveTheme() {
+  const c = themeChoice();
+  if (c !== "system") return c;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 function applyTheme(choice) {
   try { choice === "system" ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, choice); } catch { /* private mode */ }
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
-  $("#themebtn").textContent = "Theme: " + choice.charAt(0).toUpperCase() + choice.slice(1);
+  const next = effectiveTheme() === "dark" ? "light" : "dark";
+  const t = $("#themetoggle");
+  t.dataset.now = effectiveTheme();
+  t.setAttribute("aria-label", "Switch to " + next + " mode");
+  t.title = "Switch to " + next + " mode";
+  $("#themebtn").hidden = choice === "system";
 }
 
 async function loadFiltered() {
@@ -1703,6 +1725,30 @@ function trackerRows() {
   return Object.values(rows);
 }
 
+/* The tracker's own filters, separate from the feed's. */
+const TRACK_FILTER = { q: "", resume: "", status: "" };
+const RESUME_GROUP = { produced: "produced", queued: "inprogress", briefed: "inprogress", writing: "inprogress",
+                       failed: "failed", skipped: "skipped", "": "none" };
+
+function trackerMatches(r) {
+  if (TRACK_FILTER.resume && (RESUME_GROUP[r.resume] || "inprogress") !== TRACK_FILTER.resume) return false;
+  if (TRACK_FILTER.status && (r.status || "none") !== TRACK_FILTER.status) return false;
+  if (TRACK_FILTER.q) {
+    const hay = [r.company, r.title, r.city, r.state].join(" ").toLowerCase();
+    if (!TRACK_FILTER.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
+  }
+  return true;
+}
+
+/* A dropdown that writes one row's status or process, coloured by value. */
+function rowSelect(cls, values, labels, current, onChange) {
+  const sel = el("select", cls);
+  values.forEach((v) => { const o = el("option", null, labels[v] || v); o.value = v; sel.appendChild(o); });
+  sel.value = current;
+  sel.addEventListener("change", () => onChange(sel.value));
+  return sel;
+}
+
 function renderTracker() {
   const rows = trackerRows();
   const dir = TRACK_SORT.dir, key = TRACK_SORT.key;
@@ -1710,51 +1756,64 @@ function renderTracker() {
 
   // `rows` stays whole so the summary counts everything; only what is drawn
   // is filtered.
-  const shown = SHOW_DONE ? rows : rows.filter((r) => r.process !== "complete");
+  const open = SHOW_DONE ? rows : rows.filter((r) => r.process !== "complete");
+  const shown = open.filter(trackerMatches);
 
   const body = $("#trackertable tbody");
   body.textContent = "";
   for (const r of shown) {
     const tr = el("tr");
-    tr.appendChild(el("td", "co", r.company));
-    tr.appendChild(el("td", null, r.title));
-    tr.appendChild(el("td", null, r.city));
-    tr.appendChild(el("td", "st", r.state));
+    const co = el("td", "co");
+    co.appendChild(el("span", "mono avatar sm", monogram(r.company)));
+    co.appendChild(el("span", null, r.company));
+    tr.appendChild(co);
+    tr.appendChild(el("td", "ti", r.title));
+    tr.appendChild(el("td", "loc mono", [r.city, r.state].filter(Boolean).join(", ") || "–"));
+
     const res = el("td");
-    if (r.resume) res.appendChild(el("span", "chip q-" + (r.resume === "produced" ? "ready" : r.resume), r.resume));
-    tr.appendChild(res);
-    const st = el("td");
-    if (r.status) st.appendChild(el("span", "chip " + (r.status === "applied" ? "applied" : "state"), r.status));
-    tr.appendChild(st);
-    const proc = el("td");
-    const sel = el("select", "procsel");
-    for (const value of PROCESS) {
-      const opt = el("option", null, value);
-      opt.value = value;
-      if (value === r.process) opt.selected = true;
-      sel.appendChild(opt);
+    if (r.resume) {
+      const cls = { produced: "ready", skipped: "skip" }[r.resume] || r.resume;
+      res.appendChild(el("span", "chip dotchip q-" + cls, r.resume));
     }
-    sel.className = "procsel p-" + r.process;
+    tr.appendChild(res);
+
+    const st = el("td");
+    const stSel = rowSelect("rowsel statuspill s-" + (r.status || "none"), ["", ...STATUSES],
+      Object.assign({}, STATUS_LABELS, { "": "no status" }), r.status || "", (v) => {
+        if (!r.key) return;
+        track(r.key, { status: v || null, title: r.title, company: r.company, url: r.url });
+        renderTracker(); renderTrackCount();
+      });
+    stSel.setAttribute("aria-label", "Status for " + r.company);
+    if (!r.key) stSel.disabled = true;
+    st.appendChild(stSel);
+    tr.appendChild(st);
+
+    const proc = el("td");
+    const sel = rowSelect("procsel statuspill p-" + r.process, PROCESS, {}, r.process, (v) => {
+      if (!r.key) return;
+      // "pending" is the default, so it is stored as absence rather than as a
+      // value. That keeps an untouched row out of the tracker entirely.
+      track(r.key, { process: v === "pending" ? null : v });
+      renderTracker();
+    });
+    sel.setAttribute("aria-label", "Process for " + r.company);
     if (!r.key) {
       // Never write to an undefined key again. A row with no key is a bug
       // upstream, and it should be visible rather than silently persisted.
       sel.disabled = true;
       sel.title = "This row has no stable key, so a process cannot be saved against it.";
     }
-    sel.addEventListener("change", () => {
-      if (!r.key) return;
-      // "pending" is the default, so it is stored as absence rather than as a
-      // value. That keeps an untouched row out of the tracker entirely.
-      track(r.key, { process: sel.value === "pending" ? null : sel.value });
-      renderTracker();
-    });
     proc.appendChild(sel);
     tr.appendChild(proc);
 
-    const link = el("td");
+    const link = el("td", "linkcol");
     if (r.url) {
-      const a = el("a", null, "open");
+      const a = el("a", "iconbtn btn");
       a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+      a.setAttribute("aria-label", "Open the posting for " + r.title);
+      a.title = "Open the posting";
+      a.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3.5h-9v-9H6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       link.appendChild(a);
     }
     tr.appendChild(link);
@@ -1766,18 +1825,23 @@ function renderTracker() {
   $("#trackersummary").textContent =
     `${rows.length} tracked · ${produced} resume${produced === 1 ? "" : "s"} produced`
     + ` · ${done} complete${done && !SHOW_DONE ? " (cleared)" : ""} · ${pending} pending`;
+  $("#st-tracked").textContent = rows.length;
+  $("#st-produced").textContent = produced;
+  $("#st-done").textContent = done;
+  $("#st-pending").textContent = pending;
+  $("#st-pending").closest(".stat").classList.toggle("warn", pending > 0);
 
-  // The toggle appears only once there is something to reveal, so the control
-  // does not sit there meaninglessly on a tracker with nothing completed.
-  const toggle = $("#trackershowdone");
-  toggle.hidden = done === 0;
-  toggle.textContent = SHOW_DONE ? "Hide completed" : `Show ${done} completed`;
+  // The switch appears only once there is something to hide.
+  $("#trackershowdone").hidden = done === 0;
+  $("#trackerhidedone").checked = !SHOW_DONE;
 
   // An empty table with completed rows hidden is not the same as an empty
   // tracker, and saying "nothing tracked yet" there would be wrong.
-  const allDone = rows.length > 0 && shown.length === 0;
+  const allDone = rows.length > 0 && open.length === 0;
   $("#trackerempty").hidden = rows.length > 0;
   $("#trackerdone").hidden = !allDone;
+  $("#trackernomatch").hidden = !(open.length && !shown.length);
+  $("#trackertable").closest(".tablewrap").hidden = shown.length === 0;
   $("#trackertable").hidden = shown.length === 0;
   document.querySelectorAll("#trackertable th").forEach((th) => {
     th.classList.toggle("sorted", th.dataset.sort === key);

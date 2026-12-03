@@ -281,12 +281,16 @@ test("the redesign: sort, the switches, the theme and the disclaimer", async () 
   p.$("#everifyonly").click();
   // Nothing on a card is invented: no salary, no blanket visa tags.
   assert.ok(!/\$\d|F-1|STEM OPT/.test(p.$("#list").textContent));
-  // Theme: system, light, dark, and back, remembered.
-  assert.strictEqual(p.$("#themebtn").textContent, "Theme: System");
-  p.$("#themebtn").click();
-  assert.strictEqual(d.documentElement.dataset.theme, "light");
-  p.$("#themebtn").click();
-  assert.strictEqual(p.store["jobradar.theme"], "dark");
+  // One button flips light and dark, remembered; the menu returns to the system's.
+  const before = p.$("#themetoggle").dataset.now;
+  assert.ok(p.$("#themebtn").hidden, "following the system, so nothing to go back to");
+  p.$("#themetoggle").click();
+  const after = d.documentElement.dataset.theme;
+  assert.ok(after && after !== before && p.store["jobradar.theme"] === after);
+  assert.match(p.$("#themetoggle").getAttribute("aria-label"), new RegExp("Switch to " + before));
+  p.$("#themetoggle").click();
+  assert.strictEqual(d.documentElement.dataset.theme, before);
+  assert.ok(!p.$("#themebtn").hidden);
   p.$("#themebtn").click();
   assert.ok(!d.documentElement.dataset.theme && !("jobradar.theme" in p.store));
   // The not-legal-advice line is one click from anywhere.
@@ -305,4 +309,36 @@ test("a citizen sees no visa switches; a sponsored reader without E-Verify data 
   // Tailor Resume on a card lands on the Resume tab with that job chosen.
   p.w.document.querySelector("#list .card .cardacts .btn").click();
   assert.ok(!p.$("#resume").hidden && p.$("#jobshead").hidden);
+});
+
+test("the tracker: stat cards, filters, and a status you can change in place", async () => {
+  const p = await page({
+    "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data", "software"] }),
+    "jobradar.tracker.v1": JSON.stringify({ k1: { status: "interested", title: "Job 1", company: "Co 1" },
+                                            k4: { status: "applied", title: "Job 4", company: "Co 4", process: "complete" } }),
+  });
+  await p.w.eval("showView('tracker')");
+  await p.settle();
+  const rows = () => [...p.w.document.querySelectorAll("#trackertable tbody tr")];
+  assert.deepStrictEqual([p.$("#st-tracked").textContent, p.$("#st-done").textContent, p.$("#st-pending").textContent], ["2", "1", "1"]);
+  assert.strictEqual(rows().length, 1, "completed hidden by default");
+  assert.match(rows()[0].querySelector(".loc").textContent, /Austin, TX/);
+  p.$("#trackerhidedone").click();
+  assert.strictEqual(rows().length, 2);
+  p.$("#trackerq").value = "co 4";
+  p.$("#trackerq").dispatchEvent(new p.w.Event("input"));
+  assert.strictEqual(rows().length, 1);
+  p.$("#trackerq").value = "";
+  p.$("#trackerq").dispatchEvent(new p.w.Event("input"));
+  p.$("#trackerstatus").value = "applied";
+  p.$("#trackerstatus").dispatchEvent(new p.w.Event("change"));
+  assert.strictEqual(rows().length, 1);
+  assert.ok(rows()[0].querySelector(".linkcol a[aria-label]"), "the link is a labelled icon");
+  // Changing a row's status writes the tracker, and the "applied" filter then lets it go.
+  const sel = rows()[0].querySelector("select.rowsel");
+  sel.value = "interviewing";
+  sel.dispatchEvent(new p.w.Event("change"));
+  assert.strictEqual(JSON.parse(p.store["jobradar.tracker.v1"]).k4.status, "interviewing");
+  assert.strictEqual(rows().length, 0);
+  assert.ok(!p.$("#trackernomatch").hidden);
 });

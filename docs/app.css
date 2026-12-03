@@ -425,13 +425,6 @@ dialog dd { margin: 0; color: var(--ink-dim); }
 #trackertable td.co { font-weight: 600; white-space: nowrap; }
 #trackertable td.st { white-space: nowrap; }
 #trackertable a { color: var(--accent); }
-.procsel {
-  font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--ink-dim);
-  cursor: pointer;
-}
-.procsel.p-complete { color: var(--accent); border-color: var(--accent); font-weight: 600; }
-.procsel.p-dismissed { color: var(--ink-dim); opacity: .7; }
 
 /* ---- outreach ----
    Shares the tracker's table styling. What it adds is the add-row form, the
@@ -766,7 +759,7 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 /* Form fields across the tabs. */
 .outreachadd input, .outreachadd select, .candsearch input[type="text"], .candsearch #q_topic, .candsearch #q_company, .candopts select,
 #q_paste, .schoolform input, .rstep textarea, .rstep select, .visaform input[type=date],
-.procsel, .stagesel, #outreachtable .fdate, .onboard input[type="text"], .onboard input[type="month"], .onboard select {
+.stagesel, #outreachtable .fdate, .onboard input[type="text"], .onboard input[type="month"], .onboard select {
   background: var(--hover); border-color: var(--line); color: var(--ink); border-radius: 8px;
 }
 .trackerhead { flex-wrap: wrap; }
@@ -822,4 +815,70 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
   .candopts button[type="submit"] { margin-left: 0; width: 100%; }
   dialog.onboard { padding: 18px; }
   .checkgrid { grid-template-columns: 1fr; }
+}
+
+/* ---- theme toggle: a sun in the dark, a moon in the light ---- */
+.iconbtn { width: 38px; min-height: 38px; padding: 0; }
+#themetoggle .moon { display: none; }
+#themetoggle[data-now="light"] .sun { display: none; }
+#themetoggle[data-now="light"] .moon { display: block; }
+.srOnly {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- tracker ---- */
+.tracker { padding-top: 16px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat {
+  position: relative; padding: 20px 20px 18px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+.stat span { display: block; font-size: 14px; color: var(--ink-dim); }
+.stat b { display: block; margin-top: 4px; font-size: 26px; font-weight: 500; line-height: 1.2; }
+.stat .statdot { display: none; }
+.stat.warn b { color: var(--warn); }
+.stat.warn .statdot { display: block; position: absolute; top: 22px; right: 20px; width: 8px; height: 8px; border-radius: 2px; background: var(--warn); }
+.tracker .trackerhead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; }
+.searchbox.small { flex: 0 1 340px; min-height: 42px; border-color: var(--line); border-radius: 8px; padding: 0 14px; }
+.searchbox.small input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--ink); font: 14px var(--sans); }
+.searchbox.small input::placeholder { color: var(--ink-mute); }
+.selpill select {
+  appearance: none; -webkit-appearance: none; min-height: 42px; padding: 0 34px 0 14px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font: 500 14px var(--sans);
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2371717a' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 13px center / 10px 6px;
+}
+.selpill select:hover { border-color: var(--line-strong); }
+.tracker .switch, .tracker #trackercsv { min-height: 42px; }
+.tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+#trackertable { width: 100%; border: 0; border-radius: 0; background: none; border-collapse: collapse; font-size: 14px; }
+#trackertable th {
+  padding: 16px 10px; font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-dim); background: var(--hover); border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap;
+}
+#trackertable th:first-child, #trackertable td:first-child { padding-left: 20px; }
+#trackertable th.linkcol, #trackertable td.linkcol { text-align: right; padding-right: 20px; }
+#trackertable td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+#trackertable tbody tr:last-child td { border-bottom: 0; }
+#trackertable tbody tr:hover td { background: var(--hover); }
+#trackertable td.co { font-weight: 500; min-width: 170px; }
+#trackertable th.linkcol { width: 52px; }
+#trackertable td.co > span:last-child { vertical-align: middle; }
+#trackertable td.ti { color: var(--ink-dim); min-width: 160px; }
+#trackertable td.loc { color: var(--ink-dim); font-size: 13px; white-space: nowrap; }
+.avatar.sm { display: inline-grid; width: 32px; height: 32px; margin-right: 12px; font-size: 12px; vertical-align: middle; background: transparent; }
+.chip.dotchip { min-height: 24px; padding: 0 9px; font-size: 13px; }
+.chip.dotchip::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: currentColor; }
+.chip.q-skip { color: var(--ink-dim); }
+.rowsel, #trackertable .procsel { min-height: 32px; font-size: 13.5px; text-transform: lowercase; padding-left: 10px; padding-right: 28px; background-position: right 10px center; }
+.procsel.p-pending { color: var(--warn); background-color: var(--warn-soft); border-color: var(--warn-line); font-weight: 500; }
+.procsel.p-complete { color: var(--accent); background-color: var(--accent-soft); border-color: var(--accent-line); font-weight: 500; }
+.procsel.p-dismissed { color: var(--ink-mute); border-color: var(--line); opacity: 1; }
+#trackertable .iconbtn { width: 32px; min-height: 32px; border-radius: 6px; color: var(--ink-dim); }
+#trackertable .iconbtn:hover { color: var(--ink); }
+#trackernomatch, #trackerempty, #trackerdone { text-align: center; padding: 40px 0; font-size: 14px; }
+@media (max-width: 860px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .searchbox.small { flex-basis: 100%; }
+  .tracker .barspacer { display: none; }
 }

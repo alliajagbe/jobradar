@@ -26,12 +26,16 @@
   <div class="topmeta">
     <span id="helper" class="helperdot owneronly" title="Local helper status" hidden>helper off</span>
     <span id="trackcount" class="mono countchip">0 tracked</span>
+    <button class="btn iconbtn" id="themetoggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+      <svg class="ico sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <svg class="ico moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    </button>
     <details class="menu" id="menu">
       <summary class="btn"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8M5 4.5l3-3 3 3M3 8.5v5h10v-5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Export / Import</span></summary>
       <div class="menupanel" role="menu">
         <button type="button" role="menuitem" id="export">Export a backup</button>
         <button type="button" role="menuitem" id="importbtn">Import a backup</button>
-        <button type="button" role="menuitem" id="themebtn">Theme: System</button>
+        <button type="button" role="menuitem" id="themebtn" hidden>Match my system's theme</button>
         <p class="note">A backup holds what you track and who you wrote to. It stays on your device unless you move it.</p>
       </div>
     </details>
@@ -141,25 +145,48 @@
   <section class="list" id="list" tabindex="-1" aria-label="Job results"></section>
 
   <section class="tracker" id="tracker" hidden>
-    <div class="trackerhead">
-      <span id="trackersummary" class="muted"></span>
-      <button class="btn" id="trackershowdone" hidden></button>
-      <button class="btn" id="trackercsv">Export CSV</button>
+    <div class="stats" aria-hidden="true">
+      <div class="stat"><span>Tracked</span><b class="mono" id="st-tracked">0</b></div>
+      <div class="stat"><span>Resumes produced</span><b class="mono" id="st-produced">0</b></div>
+      <div class="stat"><span>Completed</span><b class="mono" id="st-done">0</b></div>
+      <div class="stat warn"><span>Pending</span><b class="mono" id="st-pending">0</b><i class="statdot"></i></div>
     </div>
+    <p id="trackersummary" class="srOnly" aria-live="polite"></p>
+
+    <div class="trackerhead">
+      <label class="searchbox small">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <input id="trackerq" type="search" placeholder="Filter by company, role, or city…" autocomplete="off" spellcheck="false" aria-label="Filter tracked jobs">
+      </label>
+      <label class="selpill"><span class="srOnly">Resume</span>
+        <select id="trackerresume"><option value="">Resume</option><option value="produced">Produced</option>
+          <option value="inprogress">In progress</option><option value="failed">Failed</option>
+          <option value="skipped">Skipped</option><option value="none">None yet</option></select></label>
+      <label class="selpill"><span class="srOnly">Status</span>
+        <select id="trackerstatus"><option value="">Status</option></select></label>
+      <span class="barspacer"></span>
+      <label class="switch" id="trackershowdone" hidden><span>Hide completed</span><input type="checkbox" role="switch" id="trackerhidedone"><i aria-hidden="true"></i></label>
+      <button class="btn" id="trackercsv" type="button">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M5 7l3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export CSV</button>
+    </div>
+
+    <div class="tablewrap">
     <table id="trackertable"><thead><tr>
       <th data-sort="company">Company</th>
       <th data-sort="title">Job Title</th>
-      <th data-sort="city">City</th>
-      <th data-sort="state">State</th>
+      <th data-sort="city">Location</th>
       <th data-sort="resume">Resume</th>
       <th data-sort="status">Status</th>
       <th data-sort="process">Process</th>
-      <th>Link</th>
+      <th class="linkcol">Link</th>
     </tr></thead><tbody></tbody></table>
+    </div>
     <p class="note" id="trackerempty" hidden>Nothing tracked yet. Mark a job
       interested, or click Tailor on one, and it appears here.</p>
     <p class="note" id="trackerdone" hidden>All caught up. Every tracked job is
-      marked complete, so the table is clear. Use Show completed to see them.</p>
+      marked complete, so the table is clear. Turn off Hide completed to see them.</p>
+    <p class="note" id="trackernomatch" hidden>No tracked job matches these filters.</p>
   </section>
 
 
