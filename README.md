@@ -144,9 +144,16 @@ discounted on sight.
 
 ```bash
 .venv/bin/python -m pytest tests/ -q                                       # pipeline
-node --test tests/score.test.js tests/profile.test.js tests/public.test.js  # page logic
+node --test tests/score.test.js tests/profile.test.js tests/public.test.js tests/visa.test.js  # page logic
 node tests/page.test.js                                                    # the page, end to end
 ```
+
+Visa dates (the Visa dates tab) come from `docs/data/visa_rules.json`, which is
+maintained by hand: every limit sits beside the official USCIS, DHS or Federal
+Register page it came from and the day it was checked. Change a value only after
+reading its source, and update `reviewed`. Add each new H-1B season to
+`h1b_seasons` once USCIS announces it; until then the page shows estimated
+dates and says so. `tests/visa.test.js` checks every source is official.
 
 The page scores each job in the reader's browser (`docs/js/score.js`) with the
 same rules as `jobradar/score.py`. `tests/fixtures/score_cases.json` holds the

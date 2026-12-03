@@ -2803,12 +2803,14 @@ function outreachCsv() {
 }
 
 async function showView(which) {
-  const views = { jobs: "#list", tracker: "#tracker", outreach: "#outreach" };
+  const views = { jobs: "#list", tracker: "#tracker", outreach: "#outreach", visa: "#visa" };
   if (!(which in views)) which = "jobs";
   const jobs = which === "jobs";
   $("#viewjobs").classList.toggle("on", jobs);
   $("#viewtracker").classList.toggle("on", which === "tracker");
   $("#viewoutreach").classList.toggle("on", which === "outreach");
+  $("#viewvisa").classList.toggle("on", which === "visa");
+  $("#visa").hidden = which !== "visa";
   // The rail and the detail pane belong to the jobs view only; both table
   // views take the full width.
   $("#list").hidden = !jobs;
@@ -2827,7 +2829,205 @@ async function showView(which) {
     renderCandidates();
     renderOutreach();
     if (await loadCandidatesFromHelper()) renderCandidates();
+  } else if (which === "visa") {
+    await loadVisaRules();
+    renderVisa();
   }
+}
+
+/* ---- visa dates ----
+   Works out the reader's own deadlines from the dates they enter and
+   data/visa_rules.json, where every limit lives beside its official source.
+   The arithmetic is docs/js/visa.js; this only draws it. */
+let VISA_RULES = null;
+let VISA = JobVisa.load(window.localStorage);
+const VISA_FIELDS = ["programEnd", "optDso", "optStart", "optEnd", "stemDso", "stemEnd"];
+
+async function loadVisaRules() {
+  if (VISA_RULES) return;
+  try { VISA_RULES = await fetch("data/visa_rules.json", { cache: "no-cache" }).then((r) => r.json()); }
+  catch { VISA_RULES = null; }
+}
+
+const longDate = (s) => s ? new Date(JobVisa.parse(s)).toLocaleDateString(undefined,
+  { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }) : "";
+const inDays = (n) => n === 0 ? "today" : n === 1 ? "tomorrow" : "in " + n + " days";
+
+function visaStage() {
+  if (PROFILE.sponsorship === "other_visa") return "other";
+  return PROFILE.f1Stage || "student";
+}
+
+function ruleNote(key) {
+  const r = VISA_RULES.rules[key];
+  const p = el("p", "rule");
+  p.appendChild(document.createTextNode(r.text + " "));
+  const a = el("a", null, "Source");
+  a.href = r.source; a.target = "_blank"; a.rel = "noopener";
+  p.appendChild(a);
+  return p;
+}
+
+function visaCard(title, headline, tone, keys, extra) {
+  const c = el("section", "vcard" + (tone ? " " + tone : ""));
+  c.appendChild(el("h3", null, title));
+  if (headline) c.appendChild(el("p", "vhead", headline));
+  (extra || []).forEach((n) => c.appendChild(typeof n === "string" ? el("p", null, n) : n));
+  (keys || []).forEach((k) => c.appendChild(ruleNote(k)));
+  return c;
+}
+
+function visaPlan(on) {
+  const R = VISA_RULES, V = VISA, stage = visaStage();
+  const cards = [], events = [];
+  const ev = (date, title, note) => { if (date) events.push({ date, title, note }); };
+
+  // Once OPT has started, when to apply for it is history.
+  if (stage === "student" || (stage === "opt" && !V.optStart)) {
+    const w = JobVisa.optWindow(R, V.programEnd, V.optDso, on);
+    if (!w) cards.push(visaCard("When to apply for OPT", "Enter your program end date to see your window.", "", ["opt_apply_before_days", "opt_apply_after_days"]));
+    else {
+      const head = w.state === "upcoming" ? "Your window opens " + longDate(w.opens) + ", " + inDays(w.days) + "."
+        : w.state === "open" ? "Your window is open. Apply by " + longDate(w.closes) + " (" + inDays(w.days) + ")."
+        : "Your window closed on " + longDate(w.closes) + ".";
+      const extra = ["Ask for a start date no later than " + longDate(w.latestStart) + "."];
+      if (w.dsoLimit) extra.unshift("Your DSO recommended you, so USCIS must receive the application by " + longDate(w.dsoLimit) + ".");
+      cards.push(visaCard("When to apply for OPT", head, w.state === "open" ? "now" : w.state === "closed" ? "late" : "", ["opt_apply_before_days", "opt_apply_after_days", "opt_dso_file_within_days"], extra));
+      ev(w.opens, "OPT application window opens", "Post-completion OPT, Form I-765");
+      ev(w.closes, "Last day to file for OPT", "USCIS must receive Form I-765 by today");
+    }
+  }
+  if (stage === "student") {
+    cards.push(visaCard("Internships while you study",
+      "Paid internships and co-ops during your program usually need CPT, which your school's DSO authorizes. Ask them before you accept an offer.", "", [],
+      [jumpToKinds()]));
+  }
+
+  if (stage === "opt" || stage === "stem_opt") {
+    const stem = stage === "stem_opt";
+    const authEnd = stem ? V.stemEnd : V.optEnd;
+    const u = JobVisa.unemployment(R, V.optStart, authEnd, V.jobs, stem, on);
+    if (!u) cards.push(visaCard("Days without a job", "Enter your OPT start date to count them.", "", [stem ? "unemployment_stem_days" : "unemployment_opt_days"]));
+    else {
+      const head = u.over ? u.used + " days used: over the " + u.limit + "-day limit. Talk to your DSO now."
+        : u.used + " of " + u.limit + " days used. " + u.left + " left.";
+      const extra = [u.employedToday ? "You have a job logged for today, so the count is paused."
+        : u.runsOutOn ? "Without a job, your last allowed day is " + longDate(u.runsOutOn) + "."
+        : u.lastsToEnd ? "Your days left last past the end of this OPT period." : ""].filter(Boolean);
+      const meter = el("div", "meter"); const bar = el("span");
+      bar.style.width = Math.min(100, Math.round(100 * u.used / u.limit)) + "%"; meter.appendChild(bar);
+      meter.setAttribute("role", "img"); meter.setAttribute("aria-label", u.used + " of " + u.limit + " days used");
+      extra.unshift(meter);
+      cards.push(visaCard("Days without a job", head, u.over ? "late" : u.left <= 30 ? "now" : "", [stem ? "unemployment_stem_days" : "unemployment_opt_days", "employment_min_hours"], extra));
+      if (!u.employedToday && u.runsOutOn && !u.over) ev(u.runsOutOn, "Last allowed day without a job (OPT)", u.left + " unemployment days left as of " + on);
+    }
+  }
+
+  if (stage === "opt") {
+    const w = JobVisa.stemWindow(R, V.optEnd, V.stemDso, on);
+    const check = el("ul", "checklist");
+    R.rules.stem_requirements.value.forEach((t) => check.appendChild(el("li", null, t)));
+    if (!w) cards.push(visaCard("STEM OPT extension", "Enter your OPT end date to see when to apply.", "", ["stem_apply_before_days", "stem_requirements"], [check]));
+    else {
+      const head = w.state === "upcoming" ? "You can apply from " + longDate(w.opens) + ", " + inDays(w.days) + "."
+        : w.state === "open" ? "You can apply now. File by " + longDate(w.closes) + " (" + inDays(w.days) + ")."
+        : "The window closed on " + longDate(w.closes) + ".";
+      const extra = [check, "If approved it runs " + longDate(w.stemStart) + " to " + longDate(w.stemEnd) + "."];
+      cards.push(visaCard("STEM OPT extension", head, w.state === "open" ? "now" : "", ["stem_apply_before_days", "stem_dso_file_within_days", "stem_extension_months", "stem_keep_working_days", "stem_requirements"], extra));
+      ev(w.opens, "STEM OPT application window opens", "Form I-765, with your I-983 training plan");
+      ev(w.closes, "Last day to file for STEM OPT", "File before your OPT EAD expires");
+    }
+  }
+
+  // H-1B, for everyone who needs sponsorship.
+  const s = JobVisa.h1bSeason(R, on);
+  const authEnd = stage === "stem_opt" ? V.stemEnd : stage === "opt" ? V.optEnd : "";
+  const extra = [
+    (s.estimated ? "Expected dates, as USCIS has not announced them yet. " : "")
+      + "Registration: " + longDate(s.registrationOpens) + " to " + longDate(s.registrationCloses)
+      + ". Your employer registers, not you.",
+    "Selections by " + longDate(s.selectionBy) + ". Petitions from " + longDate(s.petitionsOpen)
+      + "; work starts " + longDate(s.start) + ".",
+  ];
+  const gap = JobVisa.capGap(s, authEnd);
+  if (gap === "capgap") extra.push("Your work authorization ends before " + longDate(s.start) + ". If you are selected and your employer files while it is still valid, the cap-gap keeps you working until then.");
+  if (gap === "ends_before_filing") extra.push("Your work authorization ends before employers can file on " + longDate(s.petitionsOpen) + ", so the cap-gap would not cover you." + (stage === "opt" ? " The STEM OPT extension, if you qualify, would." : " Talk to your DSO about your options."));
+  if (gap === "lasts") extra.push("Your work authorization lasts past " + longDate(s.start) + ", so you would not need the cap-gap.");
+  cards.push(visaCard("H-1B for fiscal year " + s.fiscalYear, null, "",
+    stage === "other" ? ["h1b_weighted_selection", "h1b_cap_exempt", "h1b_entry_fee"]
+                      : ["h1b_weighted_selection", "cap_gap_until", "h1b_cap_exempt", "h1b_entry_fee"], extra));
+  ev(s.registrationOpens, "H-1B registration opens" + (s.estimated ? " (estimated)" : ""), "Ask your employer whether they will register you");
+  ev(s.start, "H-1B cap employment can start", "FY " + s.fiscalYear);
+
+  if (authEnd) {
+    const g = JobVisa.graceEnd(R, authEnd);
+    cards.push(visaCard("If your work authorization ends", "Your grace period would run until " + longDate(g) + ".", "", ["grace_days"]));
+    ev(authEnd, (stage === "stem_opt" ? "STEM OPT" : "OPT") + " work authorization ends", "");
+    ev(g, "60-day grace period ends", "");
+  }
+  return { cards, events };
+}
+
+function jumpToKinds() {
+  const b = el("button", "btn", "Show internships and co-ops");
+  b.type = "button";
+  b.addEventListener("click", () => {
+    state.kinds = new Set(["internship", "co-op"].filter((k) => PROFILE.kinds.includes(k)));
+    if (!state.kinds.size) state.kinds = new Set(["internship", "co-op"]);
+    renderRail(); showView("jobs"); render();
+  });
+  return b;
+}
+
+function renderVisa() {
+  const box = $("#visacards");
+  box.textContent = "";
+  if (!VISA_RULES) { box.appendChild(el("p", "note", "Could not load the visa rules. Try reloading the page.")); return; }
+  $("#visareviewed").textContent = "Rules last checked " + longDate(VISA_RULES.reviewed) + ".";
+  const stage = visaStage();
+  document.querySelectorAll("#visaform [data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(stage); });
+  $("#visaform").hidden = stage === "other";
+  VISA_FIELDS.forEach((k) => { const i = $("#v-" + k); if (i && i !== document.activeElement) i.value = VISA[k] || ""; });
+  renderVisaJobs();
+  const { cards, events } = visaPlan(JobVisa.today());
+  cards.forEach((c) => box.appendChild(c));
+  $("#visaics").disabled = !events.length;
+  $("#visaics").onclick = () => {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const blob = new Blob([JobVisa.ics(events, stamp)], { type: "text/calendar" });
+    const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "visa-dates.ics"; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+}
+
+function renderVisaJobs() {
+  const box = $("#v-jobs");
+  box.textContent = "";
+  VISA.jobs.forEach((j, i) => {
+    const row = el("div", "vjob");
+    const mk = (k, label) => {
+      const l = el("label", null, label + " ");
+      const inp = el("input"); inp.type = "date"; inp.value = j[k] || "";
+      inp.addEventListener("change", () => { j[k] = inp.value; JobVisa.save(localStorage, VISA); renderVisa(); });
+      l.appendChild(inp); return l;
+    };
+    row.appendChild(mk("start", "From"));
+    row.appendChild(mk("end", "To"));
+    const rm = el("button", "linkbtn", "Remove"); rm.type = "button";
+    rm.addEventListener("click", () => { VISA.jobs.splice(i, 1); JobVisa.save(localStorage, VISA); renderVisa(); });
+    row.appendChild(rm);
+    box.appendChild(row);
+  });
+}
+
+function wireVisa() {
+  $("#viewvisa").addEventListener("click", () => showView("visa"));
+  VISA_FIELDS.forEach((k) => $("#v-" + k).addEventListener("change", (e) => {
+    VISA[k] = e.target.value; JobVisa.save(localStorage, VISA); renderVisa();
+  }));
+  $("#v-addjob").addEventListener("click", () => {
+    VISA.jobs.push({ start: JobVisa.today(), end: "" }); JobVisa.save(localStorage, VISA); renderVisa();
+  });
 }
 
 /* ---- the reader's profile ----
@@ -2869,6 +3069,8 @@ function renderRail() {
   $("#editprofile").textContent = JobProfile.isComplete(PROFILE) ? "Change your answers" : "Set up your search";
   $("#nearwrap").hidden = !PROFILE.cities.length;
   $("#sponsorbox").hidden = !JobScore.needsSponsorship(PROFILE);
+  $("#viewvisa").hidden = !JobScore.needsSponsorship(PROFILE);
+  if (!$("#visa").hidden) renderVisa();
   renderCounts();
 }
 
@@ -3064,6 +3266,7 @@ async function boot() {
   buildChecks("source", META.sources || []);
   wire();
   wireOnboarding();
+  wireVisa();
   renderRail();
 
   if (META.updated_at) {

@@ -1,0 +1,129 @@
+{
+ "_about": "Hand-maintained, not written by publish.py. Every date and limit the Visa tab uses lives here with the official page it came from and the day it was last checked against that page. Change a value only after reading its source, and update reviewed when you do.",
+ "reviewed": "2026-12-03",
+ "rules": {
+  "opt_apply_before_days": {
+   "value": 90,
+   "text": "You can file for post-completion OPT up to 90 days before your program end date.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "opt_apply_after_days": {
+   "value": 60,
+   "text": "You can file up to 60 days after your program end date, and the OPT start date you request cannot be more than 60 days after it.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "opt_dso_file_within_days": {
+   "value": 30,
+   "text": "USCIS must receive your OPT application within 30 days of your DSO entering the recommendation in SEVIS.",
+   "source": "https://www.uscis.gov/i-765",
+   "reviewed": "2026-12-03"
+  },
+  "stem_apply_before_days": {
+   "value": 90,
+   "text": "You can file for the 24-month STEM OPT extension up to 90 days before your post-completion OPT EAD expires. File before it expires: ask your DSO for the recommendation early.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "stem_dso_file_within_days": {
+   "value": 60,
+   "text": "USCIS must receive your STEM OPT application within 60 days of your DSO entering the recommendation in SEVIS.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "stem_extension_months": {
+   "value": 24,
+   "text": "The STEM OPT extension lasts 24 months, starting the day after your post-completion OPT ends.",
+   "source": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/f-1-stem-optional-practical-training-opt",
+   "reviewed": "2026-12-03"
+  },
+  "unemployment_opt_days": {
+   "value": 90,
+   "text": "You may have at most 90 days of unemployment during post-completion OPT. SEVIS counts each day of your OPT period without employer information.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "unemployment_stem_days": {
+   "value": 150,
+   "text": "With the STEM OPT extension the limit is 150 days in total, including the days used during post-completion OPT. Unemployment during a cap-gap extension counts too.",
+   "source": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
+   "reviewed": "2026-12-03"
+  },
+  "employment_min_hours": {
+   "value": 20,
+   "text": "Work counts as employment on OPT if it is at least 20 hours a week. On STEM OPT it must be at least 20 hours a week with each STEM OPT employer, an E-Verify employer, under your Form I-983 training plan.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "grace_days": {
+   "value": 60,
+   "text": "After your post-completion OPT EAD expires you may stay in F-1 status for 60 days, to leave the US, change status, or start a new program.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  },
+  "stem_requirements": {
+   "value": [
+    "E-Verify employer",
+    "Form I-983 training plan, signed with your employer",
+    "A degree on the STEM Designated Degree Program List"
+   ],
+   "text": "To qualify for the STEM OPT extension your employer must be enrolled in and using E-Verify, you and your employer complete Form I-983, and your degree must be STEM-designated.",
+   "source": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/f-1-stem-optional-practical-training-opt",
+   "reviewed": "2026-12-03"
+  },
+  "cap_gap_until": {
+   "value": "04-01",
+   "text": "If your employer files a timely H-1B cap petition for you while you are on OPT, your F-1 status and work authorization are extended through April 1 of the next year (the cap-gap). It ends at once if the petition is denied or withdrawn.",
+   "source": "https://studyinthestates.dhs.gov/students/complete/h-1b-status-and-the-cap-gap-extension",
+   "reviewed": "2026-12-03"
+  },
+  "h1b_petitions_open": {
+   "value": "04-01",
+   "text": "Employers can file H-1B cap petitions for selected registrations from April 1, for jobs starting October 1.",
+   "source": "https://www.uscis.gov/working-in-the-united-states/temporary-workers/h-1b-specialty-occupations/h-1b-electronic-registration-process",
+   "reviewed": "2026-12-03"
+  },
+  "h1b_start": {
+   "value": "10-01",
+   "text": "H-1B cap employment starts October 1, the first day of the government's fiscal year.",
+   "source": "https://www.uscis.gov/working-in-the-united-states/temporary-workers/h-1b-specialty-occupations/h-1b-electronic-registration-process",
+   "reviewed": "2026-12-03"
+  },
+  "h1b_weighted_selection": {
+   "value": true,
+   "text": "Since February 27, 2026, H-1B registrations are selected by a weighted draw: a registration at wage level IV is entered four times, level III three times, level II twice, level I once. An entry-level wage still has a chance, but a smaller one.",
+   "source": "https://www.federalregister.gov/documents/2025/12/29/2025-23853/weighted-selection-process-for-registrants-and-petitioners-seeking-to-file-cap-subject-h-1b",
+   "reviewed": "2026-12-03"
+  },
+  "h1b_cap_exempt": {
+   "value": true,
+   "text": "Universities, their affiliated nonprofits, and nonprofit or government research organizations can file H-1B petitions at any time of year, with no registration or draw.",
+   "source": "https://www.uscis.gov/working-in-the-united-states/h-1b-specialty-occupations",
+   "reviewed": "2026-12-03"
+  },
+  "h1b_entry_fee": {
+   "value": null,
+   "text": "A $100,000 payment applies to certain new H-1B petitions for people outside the US. USCIS says it does not apply to a change of status granted to someone inside the US, such as a student on OPT. Its status is being litigated: check the source before relying on this.",
+   "source": "https://www.uscis.gov/newsroom/alerts/presidential-proclamation-on-restriction-on-entry-of-certain-nonimmigrant-workers",
+   "reviewed": "2026-12-03"
+  },
+  "stem_keep_working_days": {
+   "value": 180,
+   "text": "If you filed for STEM OPT in time, you may keep working after your OPT EAD expires until USCIS decides, for up to 180 days.",
+   "source": "https://www.uscis.gov/policy-manual/volume-2-part-f-chapter-5",
+   "reviewed": "2026-12-03"
+  }
+ },
+ "h1b_seasons": [
+  {
+   "fiscal_year": 2027,
+   "registration_opens": "2026-03-04",
+   "registration_closes": "2026-03-19",
+   "selection_by": "2026-03-31",
+   "source": "https://www.uscis.gov/newsroom/alerts/fy-2027-h-1b-cap-initial-registration-period-opens-on-march-4",
+   "reviewed": "2026-12-03"
+  }
+ ],
+ "h1b_next_season_note": "USCIS usually opens H-1B registration in March and announces the dates a few weeks before. Until then the dates shown are an estimate."
+}

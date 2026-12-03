@@ -16,7 +16,7 @@
   </div>
   <input id="search" type="search" placeholder="Search title, company, skill" autocomplete="off" spellcheck="false">
   <div class="views" role="group">
-    <button id="viewjobs" class="on">Jobs</button><button id="viewtracker">Tracker</button><button id="viewoutreach">Outreach</button>
+    <button id="viewjobs" class="on">Jobs</button><button id="viewtracker">Tracker</button><button id="viewoutreach">Outreach</button><button id="viewvisa">Visa dates</button>
   </div>
   <div class="topmeta">
     <span id="updated" class="muted">loading</span>
@@ -299,6 +299,42 @@
       is in the repository.</p>
   </section>
 
+  <section class="visa" id="visa" hidden aria-labelledby="visatitle">
+    <div class="visahead">
+      <h2 id="visatitle">Your visa dates</h2>
+      <p class="muted">Enter the dates you know; leave the rest blank. They stay in this
+        browser. Every rule below links to the official page it comes from.</p>
+      <p class="note legal">This is general information, not legal advice, and rules
+        change. Confirm anything that matters with your school's DSO or an immigration
+        attorney. <span id="visareviewed"></span></p>
+    </div>
+    <form id="visaform" class="visaform" novalidate>
+      <fieldset data-for="student opt">
+        <legend>Your program</legend>
+        <label>Program end date (on your I-20) <input type="date" id="v-programEnd"></label>
+        <label>DSO recommended OPT on <span class="muted">(optional)</span> <input type="date" id="v-optDso"></label>
+      </fieldset>
+      <fieldset data-for="opt stem_opt">
+        <legend>Your OPT card (EAD)</legend>
+        <label>OPT start date <input type="date" id="v-optStart"></label>
+        <label data-for="opt">OPT end date <input type="date" id="v-optEnd"></label>
+        <label data-for="opt">DSO recommended STEM OPT on <span class="muted">(optional)</span> <input type="date" id="v-stemDso"></label>
+        <label data-for="stem_opt">STEM OPT end date <input type="date" id="v-stemEnd"></label>
+      </fieldset>
+      <fieldset data-for="opt stem_opt">
+        <legend>Jobs since your OPT started</legend>
+        <p class="muted small">At least 20 hours a week, in your field. Leave the end blank if you still work there.</p>
+        <div id="v-jobs"></div>
+        <button type="button" class="btn" id="v-addjob">Add a job</button>
+      </fieldset>
+    </form>
+    <div id="visacards" class="visacards" aria-live="polite"></div>
+    <div class="visafoot">
+      <button type="button" class="btn primary" id="visaics">Add these dates to my calendar</button>
+      <span class="muted small">Downloads a calendar file (.ics) for Google, Apple or Outlook calendar.</span>
+    </div>
+  </section>
+
   <aside class="detail" id="detail">
     <div class="empty">
       <p>Select a job to see how well it fits you, and why.</p>
@@ -372,6 +408,7 @@
 
 <script src="js/profile.js"></script>
 <script src="js/score.js"></script>
+<script src="js/visa.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

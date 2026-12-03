@@ -33,6 +33,7 @@ const META = {
   fields: [{ id: "data", label: "Data & analytics", open: 3 }, { id: "software", label: "Software engineering", open: 3 }],
 };
 const SKILLS = [{ name: "SQL", weight: 3 }, { name: "Python", weight: 3 }];
+const RULES = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "visa_rules.json"), "utf8"));
 
 async function page(stored = {}) {
   const store = Object.assign({}, stored);
@@ -46,6 +47,7 @@ async function page(stored = {}) {
     if (u.includes("/api/")) return Promise.reject(new Error("ECONNREFUSED"));
     if (u.includes("meta.json")) return json(META);
     if (u.includes("skills.json")) return json(SKILLS);
+    if (u.includes("visa_rules.json")) return json(RULES);
     const m = u.match(/data\/jobs\/(\w+)\.json/);
     if (m) return json(FIELDS[m[1]] || []);
     if (u.includes("data/jobs.json")) return json(FIELDS.data);
@@ -146,4 +148,53 @@ test("scores are the reader's: a citizen's score does not count sponsorship", as
   const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
   p.w.document.querySelector("#list .card").click();
   assert.ok(!/Sponsorship/.test([...p.w.document.querySelectorAll("table.explain .lbl")].map((n) => n.textContent).join()));
+});
+
+const V = require("../docs/js/visa.js");
+const setDate = (p, id, v) => { const i = p.$("#" + id); i.value = v; i.dispatchEvent(new p.w.Event("change")); };
+
+test("a citizen has no Visa dates tab; someone who needs sponsorship does", async () => {
+  const c = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
+  assert.ok(c.$("#viewvisa").hidden);
+  const f = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", fields: ["data"] }) });
+  assert.ok(!f.$("#viewvisa").hidden);
+});
+
+test("a student on OPT enters dates and sees their own deadlines, each with a source", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", f1Stage: "opt", fields: ["data"] }) });
+  p.$("#viewvisa").click();
+  await p.settle();
+  assert.ok(!p.$("#visa").hidden && p.$("#list").hidden);
+  assert.ok(p.$('label [id="v-programEnd"]').closest("fieldset").hidden === false);
+  assert.ok(p.$("#v-stemEnd").closest("label").hidden, "STEM end date is for STEM OPT only");
+  const today = V.today();
+  setDate(p, "v-optStart", V.addDays(today, -9));
+  setDate(p, "v-optEnd", V.addDays(today, 300));
+  const text = p.$("#visacards").textContent;
+  assert.match(text, /10 of 90 days used\. 80 left\./);
+  assert.match(text, /STEM OPT extension/);
+  assert.match(text, /H-1B for fiscal year/);
+  const links = [...p.w.document.querySelectorAll("#visacards .rule a")].map((a) => a.href);
+  assert.ok(links.length >= 6 && links.every((h) => /uscis\.gov|dhs\.gov|federalregister\.gov/.test(h)));
+  assert.deepStrictEqual(JSON.parse(p.store["jobradar.visa.v1"]).optStart, V.addDays(today, -9));
+  // Logging a job that started on day 3 brings the count down.
+  p.$("#v-addjob").click();
+  const [from] = p.w.document.querySelectorAll("#v-jobs input");
+  from.value = V.addDays(today, -7); from.dispatchEvent(new p.w.Event("change"));
+  assert.match(p.$("#visacards").textContent, /2 of 90 days used/);
+  assert.ok(!p.$("#visaics").disabled);
+});
+
+test("a student still in school sees the OPT window and the CPT pointer", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "f1", f1Stage: "student", fields: ["data"] }) });
+  p.$("#viewvisa").click();
+  await p.settle();
+  setDate(p, "v-programEnd", V.addDays(V.today(), 100));
+  const text = p.$("#visacards").textContent;
+  assert.match(text, /Your window opens .* in 10 days\./);
+  assert.match(text, /CPT/);
+  assert.ok(!/Days without a job/.test(text));
+  [...p.w.document.querySelectorAll("#visacards button")].find((b) => /internships/i.test(b.textContent)).click();
+  assert.ok(!p.$("#list").hidden);
+  assert.deepStrictEqual(p.titles(), ["Job 3"]);
 });
