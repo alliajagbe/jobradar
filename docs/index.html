@@ -16,7 +16,7 @@
   </div>
   <input id="search" type="search" placeholder="Search title, company, skill" autocomplete="off" spellcheck="false">
   <div class="views" role="group">
-    <button id="viewjobs" class="on">Jobs</button><button id="viewtracker">Tracker</button><button id="viewoutreach">Outreach</button><button id="viewvisa">Visa dates</button>
+    <button id="viewjobs" class="on">Jobs</button><button id="viewtracker">Tracker</button><button id="viewoutreach">Outreach</button><button id="viewresume">Resume</button><button id="viewvisa">Visa dates</button>
   </div>
   <div class="topmeta">
     <span id="updated" class="muted">loading</span>
@@ -314,6 +314,59 @@
       is in the repository.</p>
   </section>
 
+  <section class="resume" id="resume" hidden aria-labelledby="resumetitle">
+    <div class="rcontrols">
+      <h2 id="resumetitle">Tailor your resume</h2>
+      <p class="muted">An AI assistant of your choice does the writing. This page gives it
+        the rules, then sets what it wrote in type, checks it, and saves it as a one-page
+        PDF. Your resume stays in this browser.</p>
+
+      <section class="rstep">
+        <h3>1. Your resume</h3>
+        <textarea id="r-resume" rows="6" spellcheck="false"
+          placeholder="Paste your whole resume here as plain text. It is the source of truth: nothing that is not in it may appear in a tailored version."></textarea>
+        <p class="note small" id="r-resumenote"></p>
+      </section>
+
+      <section class="rstep">
+        <h3>2. The job</h3>
+        <select id="r-job" aria-label="Which job"></select>
+        <textarea id="r-jd" rows="5" spellcheck="false"
+          placeholder="Paste the full job description from the posting. It makes the check below, and the tailoring, much better."></textarea>
+        <div id="r-gap" class="rgap"></div>
+      </section>
+
+      <section class="rstep">
+        <h3>3. Ask your assistant</h3>
+        <div class="rbtns">
+          <button class="btn primary" type="button" id="r-copyresume">Copy resume prompt</button>
+          <button class="btn" type="button" id="r-copycover">Copy cover letter prompt</button>
+        </div>
+        <p class="note small">Paste the prompt into ChatGPT, Claude, Gemini or any other
+          assistant. It carries the house rules: a three-line summary, bullets of at most
+          two lines, five one-word skill groups, no repeated opening verb, and nothing
+          invented.</p>
+      </section>
+
+      <section class="rstep">
+        <h3>4. Paste what it wrote</h3>
+        <textarea id="r-result" rows="5" spellcheck="false"
+          placeholder="Paste the assistant's whole reply here."></textarea>
+        <div class="rbtns">
+          <button class="btn primary" type="button" id="r-render">Set it in type</button>
+          <button class="btn" type="button" id="r-print" disabled>Save as PDF</button>
+        </div>
+        <p class="note small">In the print window choose “Save as PDF”, and turn off
+          headers and footers.</p>
+        <div id="r-findings" class="rfindings" aria-live="polite"></div>
+      </section>
+    </div>
+    <div class="rpreview" id="r-preview">
+      <div class="rpage"><iframe id="r-frame" title="Resume preview" tabindex="-1"></iframe></div>
+      <p class="muted rempty" id="r-empty">The tailored page appears here.</p>
+    </div>
+  </section>
+
   <section class="visa" id="visa" hidden aria-labelledby="visatitle">
     <div class="visahead">
       <h2 id="visatitle">Your visa dates</h2>
@@ -425,6 +478,7 @@
 <script src="js/score.js"></script>
 <script src="js/visa.js"></script>
 <script src="js/outreach.js"></script>
+<script src="js/resume.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

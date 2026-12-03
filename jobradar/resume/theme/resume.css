@@ -16,7 +16,7 @@ body {
   color: #000;
   /* NEVER justify. Justified text made Skia emit split text runs, and the
      extracted email in twenty already-submitted resumes reads
-     "first la st@example.com", which no ATS email regex will match. */
+     with a space inside the address, which no ATS email regex will match. */
   text-align: left;
   -webkit-font-smoothing: antialiased;
 }

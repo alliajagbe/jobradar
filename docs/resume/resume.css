@@ -1,0 +1,110 @@
+/* All resume geometry. This is the one file to edit for layout.
+   Values come from theme/tokens.json and are injected as custom properties. */
+
+@page { size: Letter; margin: 0; }
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  width: 8.5in;
+  padding: var(--margin) var(--margin) var(--margin) var(--margin);
+  font-family: var(--font-stack);
+  font-size: var(--body);
+  line-height: var(--leading);
+  color: #000;
+  /* NEVER justify. Justified text made Skia emit split text runs, and the
+     extracted email in twenty already-submitted resumes reads
+     with a space inside the address, which no ATS email regex will match. */
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- header ---- */
+.name {
+  font-size: var(--name); font-weight: 700; text-align: center;
+  letter-spacing: 0.01em; margin: 0 0 0.10em;
+}
+.contact {
+  text-align: center; font-size: 0.95em; margin: 0 0 calc(var(--section-gap) * 1.2);
+  /* The contact line is one unbroken text node. Wrapping the email in a styled
+     span is what lets the shaper split it mid-address. */
+}
+.contact a { color: #000; text-decoration: none; }
+
+[data-slot="summary"] {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: none;
+}
+
+/* ---- education: one row, four columns ----
+   Degree plain, school bold, location bold italic, score bold over a plain
+   scale, date plain and right aligned. DOM order is left-to-right order, so
+   the text still extracts in reading order. */
+.edu-table {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  column-gap: 1.2em;
+  row-gap: 0.10em;
+  align-items: baseline;
+}
+.edu-table .deg  { grid-column: 1; }
+.edu-table .sch  { grid-column: 2; justify-self: center; }
+/* Left aligned, not right: right alignment lines up "4.0" with "10.0" and
+   leaves the bold scores ragged, and the score is the number being read. */
+.edu-table .gpa  { grid-column: 3; justify-self: start; }
+.edu-table .when { grid-column: 4; justify-self: end; white-space: nowrap; }
+.honors-row { grid-column: 1 / -1; }
+
+.entry-head.cert { margin-bottom: 0.12em; }
+.entry-head.cert:last-child { margin-bottom: 0; }
+
+/* ---- sections ----
+   The rhythm is: a clear gap ABOVE a section heading, a small one below it.
+   Equal gaps on both sides make the rule float between two sections instead of
+   belonging to the one it introduces, which is what made the first draft look
+   unsettled. */
+/* The gap between sections is the document's main structural signal, so it is
+   the largest space on the page and roughly three times the gap between two
+   entries inside a section. Bullets inside one role sit tighter still: they
+   are one block and should read as one. */
+section { margin: 0 0 var(--section-gap); }
+section + section { margin-top: 0; }
+h2 {
+  font-size: var(--section); font-weight: 700; margin: 0 0 0.30em;
+  padding-bottom: 0.14em; border-bottom: 0.5pt solid #000;
+  letter-spacing: 0.01em;
+}
+
+/* ---- entries ---- */
+.entry { margin: 0; }
+.entry + .entry { margin-top: var(--entry-gap); }
+.entry.proj ul { margin-top: 0.02em; }
+
+.entry-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1em;
+}
+.entry-head .left { font-weight: 400; }
+.entry-head .right { white-space: nowrap; }
+.entry-sub { display: flex; justify-content: space-between; gap: 1em; }
+
+/* ---- bullets ----
+   One indent, and only one. The old resume had five distinct left edges
+   (29/42/45/48/51/54pt) because sections used differently nested LaTeX lists. */
+ul { margin: 0.14em 0 0; padding: 0; list-style: none; }
+li {
+  position: relative; padding-left: var(--indent); margin: 0 0 var(--bullet-gap);
+}
+li:last-child { margin-bottom: 0; }
+li::before {
+  content: "\2022"; position: absolute; left: 0.03in; top: 0;
+  /* One marker, one source, for every list in the document. The old PDF drew
+     its Skills markers from a second font and two of five rows extracted with
+     no bullet at all. Uniformity is the fix, not absence. */
+}
+.skills li { margin-bottom: calc(var(--bullet-gap) * 1.2); }
+.honors { margin-top: 0.01em; }
+.honors li { padding-left: calc(var(--indent) * 2.1); }
+.honors li::before { left: calc(var(--indent) * 1.25); }

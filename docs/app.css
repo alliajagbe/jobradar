@@ -675,3 +675,34 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 .compsaved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; font-size: 13px; }
 .compsaved .note { margin: 0; }
 .complist a { color: var(--accent); }
+
+/* ---- tailored resumes ---- */
+.resume { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 0; overflow: hidden; }
+.rcontrols { overflow-y: auto; padding: 16px 18px 60px; border-right: 1px solid var(--line); }
+.rcontrols h2 { font-size: 18px; margin: 0 0 4px; }
+.rstep { margin-top: 16px; }
+.rstep h3 { font-size: 13.5px; margin: 0 0 6px; }
+.rstep textarea, .rstep select { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: inherit; margin-bottom: 6px; }
+.rbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.rgap .tag { display: inline-block; margin: 2px 4px 2px 0; }
+.rgap .tag.have { color: var(--accent); }
+.rgap .tag.miss { color: #8a5a1c; }
+.rgap a { color: var(--accent); font-size: 13px; }
+.rfindings { margin-top: 10px; font-size: 13px; }
+.rverdict { font-weight: 600; margin: 6px 0; }
+.rverdict.bad { color: #a1462d; } .rverdict.good { color: var(--accent); }
+.rlist { margin: 4px 0 8px 18px; padding: 0; }
+.rlist li { margin: 3px 0; } .rlist li.hard strong { color: #a1462d; }
+.rpreview { overflow: auto; background: #e9e7e1; padding: 20px; position: relative; }
+.rpage { width: 816px; height: 1056px; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18);
+  transform-origin: top center; display: none; }
+.rpreview.on .rpage { display: block; }
+.rpage iframe { width: 816px; height: 1056px; border: 0; display: block; }
+.rempty { text-align: center; margin-top: 40px; }
+.tailorbtn { margin-left: 8px; }
+@media (max-width: 1040px) {
+  .resume { grid-template-columns: 1fr; overflow: visible; }
+  .rcontrols { border-right: 0; }
+  .rpreview { padding: 8px; overflow-x: auto; }
+}

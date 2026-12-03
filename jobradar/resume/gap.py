@@ -16,7 +16,6 @@ import re
 from dataclasses import dataclass, field
 
 from .model import Master
-from .rules import NEVER_ADD
 
 # Posting boilerplate and sentence-initial words. Without this the "missing"
 # bucket fills with Governance, This, Job, Range, Position, Posting and the
@@ -50,6 +49,7 @@ def _count(term: str, text: str) -> int:
 def analyse(master: Master, jd_text: str, company: str = "") -> Gap:
     low = jd_text.lower()
     gap = Gap()
+    never_add = tuple(master.raw.get("never_add") or ())
 
     rendered = " ".join(
         [master.raw["summary"]["text"]]
@@ -71,7 +71,7 @@ def analyse(master: Master, jd_text: str, company: str = "") -> Gap:
             owner = next(g["id"] for g in master.raw["skills"] if term in g["items"])
             gap.underrepresented.append((term, hits, owner))
 
-    for term in NEVER_ADD:
+    for term in never_add:
         hits = _count(term, low)
         if hits:
             gap.forbidden.append((term, hits))
@@ -84,7 +84,7 @@ def analyse(master: Master, jd_text: str, company: str = "") -> Gap:
             continue
         if tl in rendered or any(tl == t.lower() for t in pool):
             continue
-        if any(tl == t.lower() for t in NEVER_ADD):
+        if any(tl == t.lower() for t in never_add):
             continue
         # A term that is only ever capitalised mid-sentence is prose, not a tool.
         if token.istitle() and _count(token, low) == _count(token, jd_text.lower()):

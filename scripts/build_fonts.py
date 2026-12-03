@@ -9,7 +9,7 @@ Unicode cut of the same design (SIL OFL), fetched from CTAN.
 
 The OTF files are then converted to TrueType outlines. That step is not
 cosmetic: Chromium embeds a CFF-flavoured OpenType face as a Type 3 font, which
-is procedural, and a Type 3 embedding split "Your Name" across two lines in
+is procedural, and a Type 3 embedding split the name across two lines in
 the extracted text. Converting the outlines yields a normal CID TrueType
 embedding, which is also what the resumes produced in August used.
 

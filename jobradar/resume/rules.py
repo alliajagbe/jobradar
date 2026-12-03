@@ -20,19 +20,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# Never-add list from the handover doc, minus dbt and Airbyte, which the user
-# confirmed on 15 Sep 2026 are genuine. The handover was stale on that point.
-NEVER_ADD = (
-    "Spark", "PySpark", "SAS", "SPSS", "Minitab", "Oracle", "Kibana", "OBIEE",
-    "Datanet", "EWFM", "IEX", "Aspect", "Erlang", "JDBC", "Serenity", "NoSQL",
-    "Apache Airflow", "Airflow", "Fivetran", "Hex", "Redshift", "H2O", "Scala",
-    "Informatica", "Qlik", "Think-cell",
-)
+# The never-add list is personal: tools a posting may ask for that this person
+# has not used. It lives in their own master.yaml (`never_add:`), outside the
+# repository, and reaches these checks as an argument.
 
 _EM_DASH = re.compile(r"[‒–—―−]")
 _SHORT_BTECH = re.compile(r"\b(B\.?\s?Tech\b|B\.?\s?T\.?\b|Bachelor of Tech(?!nology))", re.I)
 _HEADED = re.compile(r"\bheaded\b", re.I)
-# The point of this rule is that the owner's own immigration status never appears in
+# The point of this rule is that the applicant's immigration status never appears in
 # a resume or a letter. A bare \bsponsor\w* was too broad: "sponsorship" is an
 # ordinary commercial word, and it blocked a letter for an Ads & Sponsorships
 # team where every use was the name of the business unit. So the sponsor branch
@@ -46,8 +41,9 @@ _SPONSOR = re.compile(
     r"sponsor\s+(?:me|my|an? employee)|"
     r"\bvisa\b|\bH-?1B\b|\bOPT\b|\bCPT\b|work authoriz\w*|"
     r"seeking (?:an? )?(?:opportunit|role|position)|looking for a (?:role|position)", re.I)
-_SPELLING = ((re.compile(r"agro[\s-]ecological", re.I), "agroecological"),
-             (re.compile(r"\bdata based\b", re.I), "data-based"),
+# Compound adjectives that take a hyphen. Personal spellings (a field's own
+# term of art) come from master.yaml's `spellings:` map.
+_SPELLING = ((re.compile(r"\bdata based\b", re.I), "data-based"),
              (re.compile(r"\bPython based\b", re.I), "Python-based"))
 # The suffix must be able to carry BOTH a magnitude and a plus: "22K+" is one
 # token, and an alternation that stops at K reports a fabricated "22K" against a
@@ -87,9 +83,19 @@ def _norm_num(tok: str) -> str:
     return tok.replace(",", "").replace(" ", "").rstrip(".").upper()
 
 
-def check(doc: dict, metrics=None) -> list[Finding]:
+def house_rules(raw: dict | None) -> dict:
+    """The personal rules from a master.yaml, as keyword arguments for check."""
+    raw = raw or {}
+    return {"never_add": tuple(raw.get("never_add") or ()),
+            "spellings": dict(raw.get("spellings") or {})}
+
+
+def check(doc: dict, metrics=None, *, never_add=(), spellings=None) -> list[Finding]:
     """Every rule. `metrics` is a measure.Metrics; layout rules are skipped
-    without it so `check` can run before a render."""
+    without it so `check` can run before a render. `never_add` and `spellings`
+    are the person's own, from `house_rules(master.raw)`."""
+    extra = tuple((re.compile(rf"(?<![a-z]){re.escape(bad)}(?![a-z])", re.I), good)
+                  for bad, good in (spellings or {}).items())
     out: list[Finding] = []
     texts = _all_text(doc)
     joined = " ".join(t for _, t in texts)
@@ -138,15 +144,13 @@ def check(doc: dict, metrics=None) -> list[Finding]:
         if _HEADED.search(text):
             out.append(Finding("no_headed", "hard",
                                "'headed' describes people and teams, not pipelines", slot))
-        for pattern, want in _SPELLING:
+        for pattern, want in _SPELLING + extra:
             if pattern.search(text):
                 out.append(Finding("spelling", "hard", f"use {want!r}", slot))
 
     if _SHORT_BTECH.search(joined):
         out.append(Finding("btech_never_shortened", "hard",
                            "'Bachelor of Technology' must never be shortened"))
-    if "Bachelor of Technology" not in joined:
-        out.append(Finding("btech_present", "warn", "'Bachelor of Technology' does not appear"))
     if _SPONSOR.search(doc["summary"]):
         out.append(Finding("no_sponsorship_language", "hard",
                            "the summary mentions sponsorship, work authorization or "
@@ -173,7 +177,7 @@ def check(doc: dict, metrics=None) -> list[Finding]:
         _verb(proj["bullet"]["id"], proj["bullet"]["text"], seen, out)
 
     lower = joined.lower()
-    for term in NEVER_ADD:
+    for term in never_add:
         if re.search(rf"(?<![a-z0-9]){re.escape(term.lower())}(?![a-z0-9])", lower):
             out.append(Finding("never_add", "hard",
                                f"{term!r} is on the never-add list and is not a confirmed skill"))
@@ -195,8 +199,9 @@ def fabrication_check(doc: dict) -> list[Finding]:
     """Every number and tool in a rewritten bullet must come from its source.
 
     Scoped to the SOURCE BULLET, not to the master as a whole. The realistic
-    failure is not invention, it is migration: a rephrase that pulls ExampleRetail's
-    $500 into the ExampleResearch bullet because both are about pipelines. Checking
+    failure is not invention, it is migration: a rephrase that pulls one
+    employer's $500 into another employer's bullet because both are about
+    pipelines. Checking
     against the whole master would wave that through.
     """
     out: list[Finding] = []

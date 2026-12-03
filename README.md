@@ -166,6 +166,42 @@ The gate tests matter most. The single most important assertion is that
 a posting out: someone on OPT is authorized to work. Only the longer form, the
 one adding "without sponsorship" or "now or in the future", disqualifies.
 
+## Tailoring a resume on the page
+
+The **Resume** tab, or **Tailor my resume** on any job, works for anyone with no setup.
+Paste your resume as plain text and the job description. The page shows which of the
+posting's skills your resume already has and which it lacks, then copies a prompt for
+whichever AI assistant you use. The prompt carries the house style: one page, a summary
+of exactly three lines, bullets of at most two lines, five one-word skill groups, one
+bullet per project, no opening verb used twice, no em-dashes, no visa or "seeking"
+language, and nothing that is not already on your resume.
+
+Paste the assistant's reply back and the page sets it in the same type and layout as
+the command-line pipeline below (`docs/resume/` is a byte-for-byte copy of
+`jobradar/resume/theme/`, held there by a test). It measures every rendered line in the
+browser, tightens spacing and moves honors to fit one page (never by shrinking the
+type), and lists anything that breaks a rule. Any number or skill not found in your own
+resume is flagged. **Save as PDF** prints it. Cover letters work the same way, in four
+paragraphs of about 400 words. Everything stays in your browser.
+
+The fonts are CMU Serif under the SIL Open Font License (`docs/resume/fonts/OFL.txt`).
+
+### Your own rules, for the command line
+
+The command-line pipeline reads three optional keys from your private
+`~/.jobradar/resume/master.yaml`, so nothing personal sits in the code:
+
+```yaml
+never_add: [Spark, SAS]             # tools a posting may ask for that you have not used
+spellings: {agro-ecological: agroecological}
+fit_drops:                          # what the fitter may cut, in order, after spacing
+  - {kind: drop_bullet, target: exp.oldjob.b2, label: drop the second OldJob bullet}
+  - {kind: drop_role, target: exp.oldjob, label: drop OldJob}
+```
+
+PDF filenames come from `identity.name`. The graduation-tense check on cover letters
+runs only when `graduation_status` starts with "graduated".
+
 ## Cover letters
 
 ```bash

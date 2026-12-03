@@ -24,7 +24,25 @@ from . import measure as M
 from .model import default_document, load_master, resolve_variant
 from .paths import HOME, ResumeError, output_dir, resolve
 from .rules import _NUM as _NUM_RE, _norm_num
-from .rules import check as check_rules, fabrication_check
+from .rules import check as _check_rules, fabrication_check, house_rules
+
+
+def check_rules(doc, metrics=None):
+    """The rules, with the person's own never-add list and spellings."""
+    try:
+        raw = load_master().raw
+    except ResumeError:
+        raw = {}
+    return _check_rules(doc, metrics, **house_rules(raw))
+
+
+def _file_stem() -> str:
+    """"FirstLast" from the master's name, for PDF filenames."""
+    try:
+        name = load_master().identity.get("name") or ""
+    except ResumeError:
+        name = ""
+    return re.sub(r"[^A-Za-z0-9]", "", name) or "My"
 
 
 def _log(msg: str = "") -> None:
@@ -94,7 +112,7 @@ def build_brief(url: str, *, slug: str | None = None, progress=None,
 
     `jd_text` supplies the description instead of fetching it, for the pages that
     cannot be read: Oracle Cloud, Workday behind a login, anything that renders
-    its body in JavaScript. The failure message has always told the owner to save the
+    its body in JavaScript. The failure message has always told the user to save the
     description and pass --jd-file, and on this path that flag was ignored and
     the fetch was retried, so the advice sent her in a circle. A supplied
     description is scored and matched exactly like a fetched one.
@@ -247,7 +265,8 @@ def cmd_render(args: argparse.Namespace) -> int:
     t = H.tokens()
     _log(f"rendering {slug}")
 
-    result = fit_mod.fit(doc, font_probe=t["font_probe"], progress=_log)
+    result = fit_mod.fit(doc, font_probe=t["font_probe"], progress=_log,
+                         extra_steps=load_master().raw.get("fit_drops") or ())
     if not result.fits:
         _log(f"\nStill {result.metrics.overflow_px()}px over after every fit step.")
         _log("Everything else is protected, so the tool stops here rather than choosing.")
@@ -258,7 +277,8 @@ def cmd_render(args: argparse.Namespace) -> int:
 
     page = H.build(result.document, overrides=result.overrides,
                    inline_honors=result.inline_honors, drop_honors=result.drop_honors)
-    name = f"YourName{slug}Resume.pdf" if slug != "baseline" else "YourNameResume.pdf"
+    stem = _file_stem()
+    name = f"{stem}{slug}Resume.pdf" if slug != "baseline" else f"{stem}Resume.pdf"
     # The PDF goes somewhere Finder will show. The working files (html, report)
     # stay in ~/.jobradar next to the brief and the variant.
     pdf_dir = Path(args.out).expanduser() if args.out else output_dir()
@@ -392,7 +412,7 @@ def cmd_cover(args: argparse.Namespace) -> int:
     import yaml as _yaml
 
     from . import cover as cover_mod
-    from .rules import Finding, NEVER_ADD, _EM_DASH, _SPONSOR, fabrication_check
+    from .rules import Finding, _EM_DASH, _SPONSOR, fabrication_check
 
     master = load_master()
     path = resolve("covers", f"{args.slug}.yaml")
@@ -405,15 +425,17 @@ def cmd_cover(args: argparse.Namespace) -> int:
     body = " ".join(" ".join(str(p).split()) for p in letter["paragraphs"])
 
     findings: list[Finding] = []
-    # The owner graduated in May 2026. A first draft said "I am completing a
-    # Master's", which was true when the master resume was written and is not
-    # true now. Tense drift is the kind of error that survives a proofread
-    # because every word in the sentence is fine.
-    if re.search(r"\b(am|currently)\s+(completing|pursuing|studying)\b"
-                 r"|\bwill\s+graduate\b|\bfinal[- ]year\b", body, re.I):
+    # A first draft once said "I am completing a Master's", which was true when
+    # the master resume was written and not when the letter was. Tense drift
+    # survives a proofread because every word in the sentence is fine. Checked
+    # only when master.yaml says the person has graduated.
+    status = str(master.raw.get("graduation_status") or "")
+    if status.lower().startswith("graduated") and re.search(
+            r"\b(am|currently)\s+(completing|pursuing|studying)\b"
+            r"|\bwill\s+graduate\b|\bfinal[- ]year\b", body, re.I):
         findings.append(Finding("graduation_tense", "hard",
-                                "claims the owner is still studying; she graduated May 2026"))
-    # The owner's own example letter runs four paragraphs and about 420 words. These
+                                f"claims you are still studying; master.yaml says {status!r}"))
+    # The model letter runs four paragraphs and about 420 words. These
     # thresholds mark where a letter starts restating the resume, not where it
     # stops being concise.
     if len(letter["paragraphs"]) > 5:
@@ -428,13 +450,13 @@ def cmd_cover(args: argparse.Namespace) -> int:
         findings.append(Finding("no_sponsorship_language", "hard",
                                 "mentions sponsorship, work authorization or seeking a role"))
     low = body.lower()
-    for term in NEVER_ADD:
+    for term in master.raw.get("never_add") or ():
         if re.search(rf"(?<![a-z0-9]){re.escape(term.lower())}(?![a-z0-9])", low):
             findings.append(Finding("never_add", "hard", f"{term!r} is on the never-add list"))
     # A number in a letter must come from the resume or from the posting. The
     # first rule alone was too strict: a good cover letter cites the company's
-    # own figures back at them, which is evidence of research, and the owner's own
-    # example letter quotes a $30 million saving from a case study. What must
+    # own figures back at them, which is evidence of research, and the model
+    # letter quotes a $30 million saving from a case study. What must
     # never appear is a number from neither source.
     known = set()
     for b in master.bullets.values():
@@ -453,7 +475,7 @@ def cmd_cover(args: argparse.Namespace) -> int:
     html = cover_mod.build(master.identity, letter)
     out_dir = Path(args.out).expanduser() if args.out else output_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
-    pdf = out_dir / f"YourName{args.slug}CoverLetter.pdf"
+    pdf = out_dir / f"{_file_stem()}{args.slug}CoverLetter.pdf"
     if pdf.exists() and not args.force:
         raise ResumeError(f"{pdf} exists. Pass --force to overwrite.")
     metrics = M.render(html, pdf, font_probe=t["font_probe"])

@@ -86,7 +86,8 @@ test("a first visit asks the three questions and hides the maintainer's tools", 
   assert.ok(p.$("#onboard").open, "onboarding is open");
   assert.ok(p.$("#refresh").hidden && p.$("#helper").hidden);
   p.w.document.querySelector("#list .card").click();
-  assert.ok(!/tailor/i.test(p.$("#detail").textContent), "no tailor command for a visitor");
+  assert.ok(!/tailor command/i.test(p.$("#detail").textContent), "no tailor command for a visitor");
+  assert.match(p.$("#detail").textContent, /Tailor my resume/);
 });
 
 test("onboarding will not move on without an answer", async () => {

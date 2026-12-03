@@ -822,6 +822,10 @@ function renderDetail(card) {
   const apply = el("a", "applylink", "Open the posting");
   apply.href = card.url; apply.target = "_blank"; apply.rel = "noopener";
   d.appendChild(apply);
+  const tail = el("button", "btn tailorbtn", "Tailor my resume");
+  tail.type = "button";
+  tail.addEventListener("click", () => tailorFor(card));
+  d.appendChild(tail);
 
   if (card.also_at && card.also_at.length) {
     const also = el("p", "note");
@@ -2971,7 +2975,7 @@ function outreachCsv() {
 }
 
 async function showView(which) {
-  const views = { jobs: "#list", tracker: "#tracker", outreach: "#outreach", visa: "#visa" };
+  const views = { jobs: "#list", tracker: "#tracker", outreach: "#outreach", visa: "#visa", resume: "#resume" };
   if (!(which in views)) which = "jobs";
   const jobs = which === "jobs";
   $("#viewjobs").classList.toggle("on", jobs);
@@ -2979,6 +2983,8 @@ async function showView(which) {
   $("#viewoutreach").classList.toggle("on", which === "outreach");
   $("#viewvisa").classList.toggle("on", which === "visa");
   $("#visa").hidden = which !== "visa";
+  $("#viewresume").classList.toggle("on", which === "resume");
+  $("#resume").hidden = which !== "resume";
   // The rail and the detail pane belong to the jobs view only; both table
   // views take the full width.
   $("#list").hidden = !jobs;
@@ -3001,7 +3007,206 @@ async function showView(which) {
   } else if (which === "visa") {
     await loadVisaRules();
     renderVisa();
+  } else if (which === "resume") {
+    renderResumeTab();
   }
+}
+
+/* ---- tailored resumes and cover letters ----
+   The reader's resume text, the job, and whatever their assistant wrote, all
+   in this browser. docs/js/resume.js typesets and checks; this draws it. */
+const RESUME_KEY = "jobradar.resume.v1";
+let RESUME = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(RESUME_KEY) || "null") || {};
+    return { text: v.text || "", jobId: v.jobId || "", jd: v.jd || {}, result: v.result || {} };
+  } catch { return { text: "", jobId: "", jd: {}, result: {} }; }
+})();
+const saveResume = () => { try { localStorage.setItem(RESUME_KEY, JSON.stringify(RESUME)); } catch { /* full */ } };
+let THEME = null;   // {tokens, css}
+
+async function loadTheme() {
+  if (THEME) return THEME;
+  const [tokens, css] = await Promise.all([
+    fetch("resume/tokens.json").then((r) => r.json()),
+    fetch("resume/resume.css").then((r) => r.text()),
+  ]);
+  THEME = { tokens, css };
+  return THEME;
+}
+
+function resumeJobs() {
+  const ids = new Set(Object.keys(tracker).filter((k) => (tracker[k] || {}).status !== "dismissed"));
+  const list = CARDS.filter((c) => ids.has(c.dedupe_key));
+  const current = CARDS.find((c) => c.id === RESUME.jobId);
+  if (current && !list.includes(current)) list.unshift(current);
+  return list;
+}
+const resumeJob = () => CARDS.find((c) => c.id === RESUME.jobId) || null;
+
+function renderResumeTab() {
+  $("#r-resume").value = RESUME.text;
+  $("#r-resumenote").textContent = RESUME.text.trim()
+    ? `Saved in this browser: ${RESUME.text.trim().split(/\s+/).length} words.` : "";
+  const sel = $("#r-job");
+  sel.textContent = "";
+  const jobs = resumeJobs();
+  const none = el("option", null, jobs.length ? "Choose a saved job" : "Save a job on the Jobs tab, or pick one there");
+  none.value = ""; sel.appendChild(none);
+  jobs.forEach((c) => { const o = el("option", null, `${c.title} · ${c.company}`); o.value = c.id; sel.appendChild(o); });
+  sel.value = RESUME.jobId && jobs.some((c) => c.id === RESUME.jobId) ? RESUME.jobId : "";
+  $("#r-jd").value = RESUME.jd[RESUME.jobId] || "";
+  $("#r-result").value = RESUME.result[RESUME.jobId] || "";
+  renderResumeGap();
+}
+
+function renderResumeGap() {
+  const box = $("#r-gap");
+  box.textContent = "";
+  const job = resumeJob();
+  if (!job) return;
+  const jd = RESUME.jd[job.id] || "";
+  const a = el("a", null, "Open the posting to copy its description");
+  a.href = job.url; a.target = "_blank"; a.rel = "noopener";
+  box.appendChild(a);
+  if (!RESUME.text.trim()) return;
+  // Without the full description, the skills the feed found in the posting.
+  const g = jd.trim()
+    ? JobResume.gap(RESUME.text, jd, Object.keys(WEIGHTS || {}), job.company)
+    : JobResume.gap(RESUME.text, (job.matched_skills || []).join(", "), job.matched_skills || [], job.company);
+  const row = (label, items, cls) => {
+    if (!items.length) return;
+    const p = el("p", "note");
+    p.appendChild(el("strong", null, label + " "));
+    items.slice(0, 16).forEach(([t]) => p.appendChild(el("span", "tag " + cls, t)));
+    box.appendChild(p);
+  };
+  row("On your resume, and asked for:", g.have, "have");
+  row("Asked for, not on your resume (add only if true):", g.missing, "miss");
+}
+
+function resumePromptArgs() {
+  const job = resumeJob() || {};
+  const jd = RESUME.jd[job.id] || "";
+  const g = RESUME.text.trim() && jd.trim() ? JobResume.gap(RESUME.text, jd, Object.keys(WEIGHTS || {}), job.company) : null;
+  return { resume: RESUME.text, jd, job, g };
+}
+
+function showFindings(findings, notes, applied) {
+  const box = $("#r-findings");
+  box.textContent = "";
+  const hard = findings.filter((f) => f.severity === "hard");
+  const head = el("p", hard.length ? "rverdict bad" : "rverdict good",
+    hard.length ? `${hard.length} thing${hard.length === 1 ? "" : "s"} to fix before you send it.`
+                : "It meets the house style." + (findings.length ? " A few things worth a look:" : ""));
+  box.appendChild(head);
+  const ul = el("ul", "rlist");
+  findings.forEach((f) => {
+    const li = el("li", f.severity);
+    li.appendChild(el("strong", null, f.severity === "hard" ? "Fix: " : "Look: "));
+    li.appendChild(document.createTextNode((f.slot ? slotName(f.slot) + ": " : "") + f.message));
+    ul.appendChild(li);
+  });
+  if (findings.length) box.appendChild(ul);
+  if (applied && applied.length) box.appendChild(el("p", "note small", "To fit one page: " + applied.join(", ") + ". The type size is never reduced."));
+  if (notes && notes.length) {
+    box.appendChild(el("p", "note", "Your assistant's notes:"));
+    const n = el("ul", "rlist");
+    notes.forEach((t) => n.appendChild(el("li", null, t)));
+    box.appendChild(n);
+  }
+}
+
+function slotName(slot) {
+  const m = slot.match(/^(exp|proj|skl|edu)\.(\d+)(?:\.b(\d+))?/);
+  if (slot === "summary") return "Summary";
+  if (!m) return slot;
+  const kind = { exp: "Experience", proj: "Project", skl: "Skills row", edu: "Education" }[m[1]];
+  return kind + " " + m[2] + (m[3] ? ", bullet " + m[3] : "");
+}
+
+async function renderResumeResult() {
+  const text = $("#r-result").value;
+  const json = JobResume.extractJson(text);
+  const doc = JobResume.toDoc(json);
+  const letter = doc ? null : JobResume.toLetter(json);
+  if (!doc && !letter) {
+    showFindings([{ severity: "hard", rule: "parse", message: "That does not look like the assistant's JSON reply. Paste the whole reply, including the part in braces { }.", slot: null }]);
+    return;
+  }
+  const { tokens, css } = await loadTheme();
+  const base = new URL("resume/", location.href).href;
+  const job = resumeJob() || {};
+  const frame = $("#r-frame");
+  $("#r-empty").hidden = true;
+  $("#r-preview").classList.add("on");
+  if (doc) {
+    const title = JobResume.fileStem(doc.identity.name, job, "Resume");
+    const res = await JobResume.fit(frame, doc, tokens, css, base, title);
+    res.metrics.fontOk = res.fontOk;
+    showFindings(JobResume.check(doc, res.metrics, RESUME.text), doc.notes, res.applied);
+  } else {
+    const ident = resumeIdentity();
+    const title = JobResume.fileStem(ident.name, job, "CoverLetter");
+    const when = new Date().toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+    const ok = await JobResume.renderInto(frame, JobResume.buildLetter(ident, letter, tokens, css, base, title, when), tokens.font_probe);
+    const m = JobResume.measure(frame.contentDocument);
+    const f = JobResume.checkLetter(letter, RESUME.text, RESUME.jd[job.id] || "");
+    if (!m.fits) f.unshift({ severity: "hard", rule: "one_page", message: "runs past one page", slot: null });
+    if (!ok) f.unshift({ severity: "hard", rule: "font_loaded", message: "the font did not load", slot: null });
+    showFindings(f, letter.notes, []);
+  }
+  $("#r-print").disabled = false;
+}
+
+/* A letter has no identity of its own: it takes the name and contact line
+   from the last resume set in type for this job, or the first lines of the
+   pasted resume. */
+function resumeIdentity() {
+  const fromResult = Object.values(RESUME.result).map((t) => JobResume.toDoc(JobResume.extractJson(t))).find(Boolean);
+  if (fromResult) return fromResult.identity;
+  const lines = RESUME.text.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const email = (RESUME.text.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [""])[0];
+  const phone = (RESUME.text.match(/\+?\d[\d\s().-]{7,}\d/) || [""])[0];
+  return { name: lines[0] || "", phone, email, links: [] };
+}
+
+function wireResume() {
+  $("#viewresume").addEventListener("click", () => showView("resume"));
+  $("#r-resume").addEventListener("input", (e) => {
+    RESUME.text = e.target.value; saveResume();
+    $("#r-resumenote").textContent = RESUME.text.trim() ? `Saved in this browser: ${RESUME.text.trim().split(/\s+/).length} words.` : "";
+    renderResumeGap();
+  });
+  $("#r-job").addEventListener("change", (e) => { RESUME.jobId = e.target.value; saveResume(); renderResumeTab(); });
+  $("#r-jd").addEventListener("input", (e) => {
+    if (!RESUME.jobId) return;
+    RESUME.jd[RESUME.jobId] = e.target.value; saveResume(); renderResumeGap();
+  });
+  $("#r-result").addEventListener("input", (e) => {
+    RESUME.result[RESUME.jobId || "_"] = e.target.value; saveResume();
+  });
+  const copy = async (text) => banner(await copyText(text)
+    ? "Prompt copied. Paste it into your assistant, then paste its reply in step 4."
+    : "Could not copy. Your browser blocked the clipboard.");
+  $("#r-copyresume").addEventListener("click", () => {
+    if (!RESUME.text.trim()) { banner("Paste your resume in step 1 first."); return; }
+    copy(JobResume.tailorPrompt(resumePromptArgs()));
+  });
+  $("#r-copycover").addEventListener("click", () => {
+    if (!RESUME.text.trim()) { banner("Paste your resume in step 1 first."); return; }
+    copy(JobResume.coverPrompt(resumePromptArgs()));
+  });
+  $("#r-render").addEventListener("click", () => renderResumeResult());
+  $("#r-print").addEventListener("click", () => {
+    const w = $("#r-frame").contentWindow;
+    if (w) { w.focus(); w.print(); }
+  });
+}
+
+function tailorFor(card) {
+  RESUME.jobId = card.id; saveResume();
+  showView("resume");
 }
 
 /* ---- visa dates ----
@@ -3437,6 +3642,7 @@ async function boot() {
   wireOnboarding();
   wireVisa();
   wireSchool();
+  wireResume();
   renderSchool();
   renderRail();
 

@@ -29,7 +29,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from jobradar.resume.model import load_master                  # noqa: E402
 from jobradar.resume.paths import resolve                       # noqa: E402
 
-ORDER = ["exp.grad", "exp.exampleretail", "exp.exampleresearch", "exp.founderforward", "exp.exampleag"]
+
+
+def _order(master) -> list[str]:
+    """Roles in the master's own order, which is the order they render in."""
+    return [role["id"] for role in master.raw["experience"]]
 
 
 def _q(text: str) -> str:
@@ -56,7 +60,7 @@ def build(spec: dict) -> str:
         out.append(f"  - id: {gid}")
         out.append(f"    items: [{', '.join(_q(i) for i in items)}]")
     out.append("experience:")
-    for role_id in ORDER:
+    for role_id in _order(master):
         role = master.role(role_id)
         out.append(f"  - role: {role_id}")
         out.append("    bullets:")

@@ -9,7 +9,7 @@ The structural rules here are ATS rules, not style choices:
 
 - The contact line is one unbroken text node. Wrapping the email in a span lets
   the text shaper split the run, and twenty resumes already sent out extract
-  their email as "first la st@example.com" because of exactly that.
+  their email with a space inside the address because of exactly that.
 - Bullet markers come from CSS `::before`, which DOES put them in the PDF text
   layer, but puts them there uniformly. The original's bug was not that glyphs
   were present, it was that two of five Skills rows extracted without one
@@ -45,7 +45,7 @@ def _font_faces(t: dict) -> str:
 
     TrueType rather than the original OpenType, because Chromium embeds a
     CFF-flavoured face as a Type 3 font. Type 3 is procedural, and it split
-    "Your Name" across two lines in the extracted text. The outlines are
+    the name across two lines in the extracted text. The outlines are
     converted once by scripts/build_fonts.py.
     """
     import base64

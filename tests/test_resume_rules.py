@@ -33,8 +33,13 @@ def _doc(**over):
     return base
 
 
+# A person's own rules arrive from their master.yaml; these stand in for them.
+HOUSE = {"never_add": ("Spark", "Apache Airflow", "Airflow"),
+         "spellings": {"agro-ecological": "agroecological"}}
+
+
 def _hard(doc, rule):
-    return [f for f in check(doc) if f.rule == rule and f.severity == "hard"]
+    return [f for f in check(doc, **HOUSE) if f.rule == rule and f.severity == "hard"]
 
 
 def test_clean_document_has_no_hard_failures():
@@ -77,7 +82,7 @@ def test_never_add_list_is_enforced():
 
 
 def test_dbt_and_airbyte_are_allowed():
-    """Confirmed genuine on 15 Sep 2026; the handover's never-add list was stale."""
+    """Only the person's own list refuses a tool."""
     doc = _doc()
     doc["skills"][0]["items"] = ["SQL", "dbt", "Airbyte"]
     assert not _hard(doc, "never_add")
@@ -310,3 +315,34 @@ def test_interests_render_as_one_line_in_the_page():
     assert "<h2>Interests</h2>" in page
     # Absent entirely when unselected, rather than an empty heading.
     assert "<h2>Interests</h2>" not in H.build(_doc())
+
+
+def test_with_no_house_rules_nothing_is_forbidden():
+    """The public code forbids no tool by itself: the list is personal."""
+    doc = _doc()
+    doc["skills"][0]["items"] = ["SQL", "Spark"]
+    assert not [f for f in check(doc) if f.rule == "never_add"]
+
+
+def test_house_rules_come_from_the_master():
+    from jobradar.resume.rules import house_rules
+    assert house_rules({"never_add": ["Spark"], "spellings": {"a b": "a-b"}}) == \
+        {"never_add": ("Spark",), "spellings": {"a b": "a-b"}}
+    assert house_rules(None) == {"never_add": (), "spellings": {}}
+
+
+def test_the_site_typesets_in_the_same_theme():
+    """docs/resume/ is the public page's copy of the theme. It must stay the
+    pipeline's own, or a resume tailored on the page looks like someone else's."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for name in ("resume.css", "tokens.json"):
+        assert (root / "docs/resume" / name).read_bytes() == \
+            (root / "jobradar/resume/theme" / name).read_bytes(), name
+    import json
+    tokens = json.loads((root / "docs/resume/tokens.json").read_text())
+    for f in tokens["font_files"].values():
+        assert (root / "docs/resume/fonts" / f).exists(), f
+    assert "SIL Open Font License" in (root / "docs/resume/fonts/OFL.txt").read_text()
+    # Nothing personal in the public theme: the droppable roles moved to master.yaml.
+    assert not [s for s in tokens["fit_steps"] if s["kind"] in ("drop_bullet", "drop_role")]

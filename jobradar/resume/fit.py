@@ -5,10 +5,10 @@ the failure this project exists to undo, and it is invisible in a PDF: the
 document looks fine and reads worse.
 
 Order matters and encodes a judgement. Spacing first, because whitespace is the
-cheapest thing to spend. Then the education honors, because "Honor Society,
-Merit Scholar, Outstanding Graduate Ambassador" costs the same two lines as a
-real employment entry and the user's own base resume omits honors entirely.
-Only then Example Agritech, which the user named as the single droppable role.
+cheapest thing to spend. Then the education honors, because a line of honors
+costs the same two lines as a real employment entry. Only then whatever the
+person's own master.yaml names as droppable (`fit_drops:`, a bullet or a role),
+in the order it gives.
 
 Past that the tool stops and reports rather than choosing. Everything remaining
 is protected by an explicit instruction, so a fitter that silently dropped a
@@ -48,9 +48,9 @@ def _strip_role(doc: dict, role_id: str) -> dict:
     return out
 
 
-def fit(doc: dict, *, font_probe: str, progress=None) -> FitResult:
+def fit(doc: dict, *, font_probe: str, progress=None, extra_steps=()) -> FitResult:
     base = H.tokens()
-    steps = base["fit_steps"]
+    steps = list(base["fit_steps"]) + list(extra_steps or ())
     overrides: dict = {}
     applied: list[str] = []
     inline_honors = drop_honors = False
