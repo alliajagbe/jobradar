@@ -54,6 +54,15 @@ def convert(src: Path, dst: Path, tolerance: float = 1.0) -> None:
     font["glyf"].glyphs = glyf
     font["hmtx"].metrics = hmtx
     font["maxp"].numGlyphs = len(glyf)
+    # A CFF font's maxp is version 0.5 (numGlyphs only). A glyf font needs 1.0.
+    # Left at 0.5, Skia embeds it unchanged and Acrobat reports "Cannot extract
+    # the embedded font". fontTools fills the point and contour maxima on save.
+    font["maxp"].tableVersion = 0x00010000
+    for attr, val in (("maxZones", 1), ("maxTwilightPoints", 0), ("maxStorage", 0),
+                      ("maxFunctionDefs", 0), ("maxInstructionDefs", 0),
+                      ("maxStackElements", 0), ("maxSizeOfInstructions", 0),
+                      ("maxComponentElements", 0)):
+        setattr(font["maxp"], attr, val)
     font.sfntVersion = "\x00\x01\x00\x00"
     font["head"].indexToLocFormat = 0
     font.save(str(dst))
