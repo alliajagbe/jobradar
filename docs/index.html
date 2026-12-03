@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JobRadar</title>
-<meta name="description" content="Analytics roles, scored and checked for sponsorship history.">
+<meta name="description" content="Entry-level STEM jobs, matched to you and checked for visa sponsorship history.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -20,28 +20,30 @@
   </div>
   <div class="topmeta">
     <span id="updated" class="muted">loading</span>
-    <span id="helper" class="helperdot" title="Local helper status">helper off</span>
-    <a id="refresh" class="btn" href="#" target="_blank" rel="noopener">Refresh</a>
+    <span id="helper" class="helperdot owneronly" title="Local helper status" hidden>helper off</span>
+    <a id="refresh" class="btn owneronly" href="#" target="_blank" rel="noopener" hidden>Refresh</a>
   </div>
 </header>
 
 <div id="banner" class="banner" hidden></div>
 
 <main>
-  <aside class="rail" id="rail">
-    <section class="addbox">
-      <div class="railhead">Add a job by link</div>
-      <form id="addform" autocomplete="off">
-        <input id="addurl" type="url" placeholder="Paste a posting link" spellcheck="false">
-        <button class="btn" type="submit">Add</button>
-      </form>
-      <p class="note" id="addnote">Saved in this browser. Use Tailor on the card to
-        copy the command that builds a resume for it.</p>
+  <aside class="rail collapsed" id="rail" aria-label="Filters">
+    <section class="you">
+      <div class="railhead">Your search</div>
+      <p id="profilesummary" class="summary"></p>
+      <button class="linkbtn" id="editprofile" type="button">Change your answers</button>
+      <button class="btn railtoggle" id="railtoggle" type="button" aria-expanded="false" aria-controls="rail">Filters</button>
     </section>
 
     <section>
-      <label class="railhead" for="minscore">Minimum score <output id="minscoreout">55</output></label>
-      <input id="minscore" type="range" min="0" max="100" step="5" value="55">
+      <div class="railhead" id="fieldhead">Field</div>
+      <div id="fieldchips" class="chips" role="group" aria-labelledby="fieldhead"></div>
+    </section>
+
+    <section>
+      <div class="railhead" id="kindhead">Job type</div>
+      <div id="kindchips" class="chips" role="group" aria-labelledby="kindhead"></div>
     </section>
 
     <section>
@@ -54,25 +56,57 @@
     </section>
 
     <section>
-      <div class="railhead">Sponsorship</div>
-      <div id="sponsor" class="checks"></div>
-      <p class="note">Based on the employer's past H-1B filings with the Department of Labor. It is a history, not a promise about this role.</p>
-    </section>
-
-    <section>
-      <div class="railhead">Source</div>
-      <div id="source" class="checks"></div>
-    </section>
-
-    <section>
-      <div class="railhead">Show</div>
+      <div class="railhead">Location</div>
       <div class="checks">
+        <label id="nearwrap"><input type="checkbox" id="nearonly"> Only my cities</label>
         <label><input type="checkbox" id="remoteonly"> Remote only</label>
-        <label><input type="checkbox" id="trackedonly"> Tracked only</label>
-        <label><input type="checkbox" id="showclosed"> Closed postings</label>
-        <label><input type="checkbox" id="showdropped"> Filtered out <span id="dropcount" class="muted"></span></label>
       </div>
     </section>
+
+    <section id="hiddenbox" hidden>
+      <p class="note" id="hiddenline"></p>
+      <button class="linkbtn" id="showhidden" type="button"></button>
+    </section>
+
+    <details class="more" id="morefilters">
+      <summary>More filters</summary>
+
+      <section>
+        <label class="railhead" for="minscore">Minimum match <output id="minscoreout">55</output></label>
+        <input id="minscore" type="range" min="0" max="100" step="5" value="55">
+        <p class="note">How well a job fits your answers, out of 100. Open a job to see why.</p>
+      </section>
+
+      <section id="sponsorbox">
+        <div class="railhead">Sponsorship history</div>
+        <div id="sponsor" class="checks"></div>
+        <p class="note">From the employer's past H-1B filings with the Department of Labor. It is a history, not a promise about this role.</p>
+      </section>
+
+      <section>
+        <div class="railhead">Source</div>
+        <div id="source" class="checks"></div>
+      </section>
+
+      <section>
+        <div class="railhead">Show</div>
+        <div class="checks">
+          <label><input type="checkbox" id="trackedonly"> Saved and applied only</label>
+          <label><input type="checkbox" id="showclosed"> Closed postings</label>
+          <label><input type="checkbox" id="showdropped"> Filtered out <span id="dropcount" class="muted"></span></label>
+        </div>
+      </section>
+
+      <section class="addbox">
+        <div class="railhead">Add a job by link</div>
+        <form id="addform" autocomplete="off">
+          <input id="addurl" type="url" placeholder="Paste a posting link" spellcheck="false" aria-label="Posting link">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <p class="note" id="addnote">Saved in this browser, so you can track a job
+          you found somewhere else.</p>
+      </section>
+    </details>
 
     <section class="railfoot">
       <button class="btn ghost" id="reset">Reset filters</button>
@@ -82,7 +116,10 @@
         <button class="linkbtn" id="importbtn">Import</button>
         <input type="file" id="importfile" accept="application/json" hidden>
       </div>
-      <p class="note">What you apply to is stored in this browser only. It never leaves your device and is not in the repository.</p>
+      <p class="note">Your answers and what you apply to are stored in this browser only. They never leave your device.</p>
+      <p class="note legal">Visa information here is general and can change. It is
+        not legal advice: confirm anything that matters with your school's DSO or an
+        immigration attorney.</p>
     </section>
   </aside>
 
@@ -264,7 +301,7 @@
 
   <aside class="detail" id="detail">
     <div class="empty">
-      <p>Select a role to see why it scored what it did.</p>
+      <p>Select a job to see how well it fits you, and why.</p>
       <p class="muted"><kbd>j</kbd> <kbd>k</kbd> to move, <kbd>a</kbd> applied, <kbd>?</kbd> for all keys.</p>
     </div>
   </aside>
@@ -285,6 +322,56 @@
   <button class="btn" id="helpclose">Close</button>
 </dialog>
 
+<dialog id="onboard" class="onboard" aria-labelledby="onboardtitle">
+  <form id="onboardform" novalidate>
+    <h2 id="onboardtitle">Set up your search</h2>
+    <p class="muted obintro">Three quick questions. Your answers stay in this browser.</p>
+    <ol class="obsteps" aria-hidden="true"><li class="on">Visa</li><li>Field</li><li>Where</li></ol>
+
+    <fieldset class="obstep" data-step="1">
+      <legend>Will you need visa sponsorship to work in the US?</legend>
+      <div id="ob-sponsor" class="radios"></div>
+      <div id="ob-f1" class="obsub" hidden>
+        <label for="ob-f1stage">Where are you now?</label>
+        <select id="ob-f1stage"></select>
+      </div>
+      <p class="note">This decides which jobs you see. If you need sponsorship, jobs
+        that require US citizenship or a security clearance, or that refuse
+        sponsorship, are set aside, and you can still look at them.</p>
+    </fieldset>
+
+    <fieldset class="obstep" data-step="2" hidden>
+      <legend>What do you want to work in? Pick any.</legend>
+      <div id="ob-fields" class="checkgrid"></div>
+      <div class="obrow">
+        <label>Degree <select id="ob-degree"></select></label>
+        <label>Graduation <input type="month" id="ob-grad"></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obstep" data-step="3" hidden>
+      <legend>Where, and what kind of job?</legend>
+      <label class="obblock">Cities you would like (optional, separate with commas)
+        <input type="text" id="ob-cities" placeholder="Austin, Seattle, New York" autocomplete="off"></label>
+      <label class="obcheck"><input type="checkbox" id="ob-remote" checked> Remote jobs are fine</label>
+      <div class="obblock" id="ob-kindhead">Job types</div>
+      <div id="ob-kinds" class="checkgrid" role="group" aria-labelledby="ob-kindhead"></div>
+      <label class="obblock">Skills you have (optional, improves matching)
+        <input type="text" id="ob-skills" list="ob-skilllist" placeholder="Python, SQL, CAD" autocomplete="off"></label>
+      <datalist id="ob-skilllist"></datalist>
+    </fieldset>
+
+    <p id="ob-error" class="oberror" role="alert"></p>
+    <div class="obactions">
+      <button type="button" class="btn" id="ob-back" hidden>Back</button>
+      <button type="button" class="btn primary" id="ob-next">Next</button>
+      <button type="submit" class="btn primary" id="ob-done" hidden>Show my jobs</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/profile.js"></script>
+<script src="js/score.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

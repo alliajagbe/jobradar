@@ -21,6 +21,15 @@ freshen(cards);
 const filtered = JSON.parse(fs.readFileSync(path.join(ROOT, "data/filtered.json")));
 freshen(filtered);
 const meta     = JSON.parse(fs.readFileSync(path.join(ROOT, "data/meta.json")));
+/* The page's scripts, in the order index.html loads them. */
+const PAGE_JS = [...fs.readFileSync(path.join(ROOT, "index.html"), "utf8")
+  .matchAll(/<script src="([^"]+)"><\/script>/g)]
+  .map((m) => fs.readFileSync(path.join(ROOT, m[1]), "utf8")).join("\n;\n");
+/* data/skills.json as publish.py writes it, from the seed: the committed
+   fixture data predates the file. */
+const SKILLS = fs.readFileSync(path.join(ROOT, "../seeds/skills.csv"), "utf8").split("\n").slice(1)
+  .map((l) => l.match(/^("[^"]*"|[^,]*),("[^"]*"|[^,]*),(\d+)/)).filter(Boolean)
+  .map((m) => ({ name: m[1].replace(/"/g, ""), weight: +m[3] }));
 
 const dom = new JSDOM(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), {
   runScripts: "outside-only", url: "https://example.github.io/jobradar/",
@@ -101,11 +110,15 @@ w.fetch = (u, opts) => {
     return Promise.resolve({ ok: true, json: () => Promise.resolve(
       {slug: "AcmeAnalyst", status: "ready", pdf: "/x/AcmeAnalystResume.pdf"}) });
   }
+  if (u.includes("data/skills.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(SKILLS) });
   const body = u.includes("meta") ? meta : u.includes("filtered") ? filtered : cards;
   return Promise.resolve({ json: () => Promise.resolve(body) });
 };
 w.AbortController = class { constructor(){ this.signal = {}; } abort(){} };
 const store = {};
+// These checks run as the maintainer, who sees the local helper and the tailor
+// command. The public view is checked on its own further down.
+store["jobradar.owner"] = "1";
 Object.defineProperty(w, "localStorage", { value: {
   getItem: k => store[k] ?? null, setItem: (k,v) => { store[k]=String(v); },
   removeItem: k => { delete store[k]; }, clear: () => {},
@@ -121,7 +134,7 @@ w.Element.prototype.scrollIntoView = function(){};
 const errors = [];
 w.addEventListener("error", e => errors.push(String(e.error || e.message)));
 
-w.eval(fs.readFileSync(path.join(ROOT, "app.js"), "utf8"));
+w.eval(PAGE_JS);
 
 setTimeout(() => {
   const $ = s => w.document.querySelector(s);
@@ -456,7 +469,7 @@ setTimeout(() => {
       w2.HTMLDialogElement.prototype.close = function(){ this.open = false; };
       w2.URL.createObjectURL = () => "blob:x"; w2.URL.revokeObjectURL = () => {};
       w2.Element.prototype.scrollIntoView = function(){};
-      try { w2.eval(fs.readFileSync(path.join(ROOT, "app.js"), "utf8")); } catch { /* boot noise */ }
+      try { w2.eval(PAGE_JS); } catch { /* boot noise */ }
       const reloaded = JSON.parse(store["jobradar.tracker.v1"] || "{}");
       check("a completed job survives a reload",
             !!reloaded["survives-a-reload"] && reloaded["survives-a-reload"].process === "complete",
@@ -473,7 +486,7 @@ setTimeout(() => {
       w3.HTMLDialogElement.prototype.close = function(){ this.open = false; };
       w3.URL.createObjectURL = () => "blob:x"; w3.URL.revokeObjectURL = () => {};
       w3.Element.prototype.scrollIntoView = function(){};
-      try { w3.eval(fs.readFileSync(path.join(ROOT, "app.js"), "utf8")); } catch { /* boot noise */ }
+      try { w3.eval(PAGE_JS); } catch { /* boot noise */ }
       const healed = JSON.parse(store["jobradar.tracker.v1"] || "{}");
       check("phantom rows are still healed away",
             !("" in healed) && !("undefined" in healed) && !!healed.ok,
@@ -1147,7 +1160,7 @@ setTimeout(() => {
       w4.HTMLDialogElement.prototype.close = function(){ this.open = false; };
       w4.URL.createObjectURL = () => "blob:x"; w4.URL.revokeObjectURL = () => {};
       w4.Element.prototype.scrollIntoView = function(){};
-      try { w4.eval(fs.readFileSync(path.join(ROOT, "app.js"), "utf8")); } catch { /* boot noise */ }
+      try { w4.eval(PAGE_JS); } catch { /* boot noise */ }
       const afterReload = JSON.parse(store["jobradar.outreach.v1"] || "{}");
       check("contacts survive a reload",
             Object.keys(afterReload).length === beforeReload && beforeReload > 0,
@@ -1165,7 +1178,7 @@ setTimeout(() => {
       w5.HTMLDialogElement.prototype.close = function(){ this.open = false; };
       w5.URL.createObjectURL = () => "blob:x"; w5.URL.revokeObjectURL = () => {};
       w5.Element.prototype.scrollIntoView = function(){};
-      try { w5.eval(fs.readFileSync(path.join(ROOT, "app.js"), "utf8")); } catch { /* boot noise */ }
+      try { w5.eval(PAGE_JS); } catch { /* boot noise */ }
       // The heal is asserted against storage, not the table: these secondary
       // windows do not finish booting, so nothing is wired up to render.
       const healedOut = JSON.parse(store["jobradar.outreach.v1"] || "{}");

@@ -30,6 +30,9 @@
 }
 
 * { box-sizing: border-box; }
+/* `hidden` must win over any class that sets display, or a hidden button with
+   class="btn" stays on screen. */
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -529,3 +532,103 @@ dialog dd { margin: 0; color: var(--ink-dim); }
 #pastetable td.known { font-size: 12px; color: var(--ink-dim); }
 #pastetable tr.dupe { opacity: .55; }
 #pastetable tr.dupe td.known { color: var(--warn); }
+
+/* ---- your search, chips and quick actions ----
+   The rail leads with the reader's own answers and the three filters people
+   actually change (field, job type, posting age); everything else is folded
+   under "More filters" so a first visit is not a wall of checkboxes. */
+.you .summary { margin: 0 0 4px; font-size: 13px; line-height: 1.45; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips .chipbtn {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0;
+  padding: 4px 10px; font-size: 12.5px; color: var(--ink); min-height: 30px;
+}
+.chips .chipbtn .count { color: var(--ink-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chips .chipbtn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.chipbtn:focus-visible, .qabtn:focus-visible, .linkbtn:focus-visible, .btn:focus-visible,
+details.more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details.more { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 18px; }
+details.more > summary {
+  cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent);
+  list-style: none; margin-bottom: 12px;
+}
+details.more > summary::before { content: "+ "; }
+details.more[open] > summary::before { content: "− "; }
+#hiddenbox { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+#hiddenbox .note { margin: 0 0 4px; }
+.note.legal { border-left: 2px solid var(--warn); padding-left: 8px; }
+
+.chip.kind { background: var(--bg); color: var(--ink); border-color: var(--line); }
+.chip.req { background: var(--bg); color: var(--warn); border-color: var(--line); }
+.chip.req.hidden { color: var(--bad); }
+
+.card { grid-template-columns: 42px minmax(0, 1fr) auto; }
+.qa { display: flex; flex-direction: column; gap: 4px; align-self: center; }
+.qabtn {
+  font: inherit; font-size: 11.5px; padding: 3px 9px; min-width: 64px; min-height: 26px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  color: var(--ink-dim); cursor: pointer;
+}
+.qabtn:hover { border-color: var(--accent); color: var(--accent); }
+.qabtn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+/* ---- onboarding ---- */
+dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px; }
+.onboard h2 { font-size: 19px; }
+.obintro { margin: 4px 0 12px; }
+.obsteps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; counter-reset: s; }
+.obsteps li {
+  flex: 1; font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ink-dim); border-top: 3px solid var(--line); padding-top: 4px;
+}
+.obsteps li.on { color: var(--accent); border-top-color: var(--accent); }
+.obstep { border: 0; padding: 0; margin: 0; }
+.obstep legend { font-size: 15px; font-weight: 600; margin-bottom: 10px; padding: 0; }
+.radios, .checkgrid { display: grid; gap: 6px; }
+.checkgrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.obopt {
+  display: flex; align-items: center; gap: 9px; cursor: pointer;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px;
+}
+.obopt:hover { border-color: var(--accent); }
+.obopt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.obopt input { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+.obsub, .obblock, .obrow { margin-top: 12px; }
+.obblock { display: block; font-size: 13px; }
+.obrow { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.onboard input[type="text"], .onboard input[type="month"], .onboard select {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+.obrow label { flex: 1; min-width: 160px; }
+.obcheck { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; }
+.oberror { color: var(--bad); font-size: 13px; min-height: 1.2em; margin: 12px 0 0; }
+.obactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.obactions .btn { min-height: 38px; padding: 8px 16px; }
+
+/* ---- phones ----
+   One column: the reader's filters as a compact strip, then the jobs, then
+   the job they tapped. Tap targets at least 40px. */
+@media (max-width: 720px) {
+  .topbar { flex-wrap: wrap; gap: 10px; }
+  #search { order: 3; max-width: none; flex-basis: 100%; min-height: 40px; }
+  .views button { min-height: 36px; }
+  .rail { padding: 12px; }
+  .rail section { margin-bottom: 14px; }
+  .railfoot .note:not(.legal) { display: none; }
+  .card { grid-template-columns: 38px minmax(0, 1fr); }
+  .card .qa { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+  .qabtn { min-height: 36px; min-width: 72px; }
+  .chips .chipbtn { min-height: 36px; }
+  .cardtitle { white-space: normal; }
+  dialog.onboard { padding: 18px; }
+  .checkgrid { grid-template-columns: 1fr; }
+}
+
+.railtoggle { display: none; }
+@media (max-width: 720px) {
+  .railtoggle { display: inline-block; float: right; margin-top: -26px; min-height: 36px; }
+  .rail.collapsed > :not(.you):not(#hiddenbox) { display: none; }
+  .rail.collapsed .you { margin-bottom: 10px; }
+  .rail.collapsed #hiddenbox { margin-bottom: 0; }
+}

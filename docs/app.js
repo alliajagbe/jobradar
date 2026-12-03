@@ -1,6 +1,8 @@
 /* JobRadar page logic.
  *
- * Everything runs client-side over one jobs.json. Tracking lives in
+ * Everything runs client-side over the job files for the reader's fields.
+ * Who the reader is (their profile) and how each job fits them (its score)
+ * live in js/profile.js and js/score.js, loaded before this file. Tracking lives in
  * localStorage keyed by dedupe_key rather than by posting id, so that when a
  * company closes a requisition and reposts it under a new id, "applied on the
  * 4th" survives. Every storage call is wrapped: a private window throws on
@@ -93,6 +95,17 @@ const CAND_COLS = {
 };
 
 let CARDS = [];
+let PROFILE = JobProfile.load(window.localStorage);
+let WEIGHTS = null;       // skill name -> weight, from data/skills.json
+let FIELD_LABELS = {};    // field id -> label, from meta.json
+/* The maintainer's tools (the local helper, the Refresh button, the tailor
+   command) mean nothing to a student visiting the public page. They show when
+   the helper answers, on localhost, or with jobradar.owner set in storage. */
+const OWNER = (() => {
+  try { if (window.localStorage.getItem("jobradar.owner") === "1") return true; } catch { /* private mode */ }
+  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+})();
+const isOwner = () => OWNER || HELPER_UP;
 let ADDED = [];           // jobs pasted in by hand, stored in this browser only
 let FILTERED = null;      // fetched lazily; see loadFiltered
 let META = {};
@@ -514,6 +527,7 @@ const state = {
   // early. Everything older is still stored and one click away.
   q: "", minscore: 55, age: "3", sponsor: new Set(), source: new Set(),
   remoteonly: false, trackedonly: false, showclosed: false, showdropped: false,
+  fields: new Set(), kinds: new Set(), nearonly: false, showhidden: false,
 };
 
 function readHash() {
@@ -523,7 +537,9 @@ function readHash() {
   if (p.has("age")) state.age = p.get("age");
   if (p.has("sp")) state.sponsor = new Set(p.get("sp").split(",").filter(Boolean));
   if (p.has("src")) state.source = new Set(p.get("src").split(",").filter(Boolean));
-  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped"])
+  if (p.has("f")) state.fields = new Set(p.get("f").split(",").filter(Boolean));
+  if (p.has("k")) state.kinds = new Set(p.get("k").split(",").filter(Boolean));
+  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "showhidden"])
     if (p.has(k)) state[k] = p.get(k) === "1";
 }
 function writeHash() {
@@ -533,7 +549,9 @@ function writeHash() {
   if (state.age !== "3") p.set("age", state.age);
   if (state.sponsor.size) p.set("sp", [...state.sponsor].join(","));
   if (state.source.size) p.set("src", [...state.source].join(","));
-  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped"])
+  if (state.fields.size) p.set("f", [...state.fields].join(","));
+  if (state.kinds.size) p.set("k", [...state.kinds].join(","));
+  for (const k of ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly", "showhidden"])
     if (state[k]) p.set(k, "1");
   history.replaceState(null, "", p.toString() ? "#" + p : location.pathname);
 }
@@ -546,11 +564,15 @@ function ageDays(card) {
 function matches(card) {
   if (card.status === "dropped" && !state.showdropped) return false;
   if (card.status === "closed" && !state.showclosed) return false;
-  // A requirement the reader may not meet (citizenship, clearance, no OPT, no
-  // sponsorship) is now a label from the server, not a drop. Until the page asks
-  // whether the reader needs sponsorship, these stay behind "Filtered out", as
-  // they were when the server dropped them. "No H-1B, OPT welcome" is shown.
-  if (!state.showdropped && hardRequirement(card)) return false;
+  // A requirement this reader cannot meet (citizenship, a clearance, no OPT,
+  // no sponsorship) hides the job, but only from the main list: the rail
+  // counts what was set aside and why, and one click shows it.
+  if (!state.showhidden && !state.showdropped && !card.added && JobProfile.hiddenReason(card, PROFILE)) return false;
+  // Hidden on purpose by the reader. Still in "Saved and applied only".
+  if (!state.trackedonly && (tracker[card.dedupe_key] || {}).status === "dismissed") return false;
+  if (state.fields.size && !card.added && !state.fields.has(card.field || "data")) return false;
+  if (state.kinds.size && !card.added && !state.kinds.has(card.kind || "full-time")) return false;
+  if (state.nearonly && !card.added && !nearMe(card)) return false;
   // An added link has no score until the local command fetches the posting, so
   // the score slider must not hide it. Filtering out the thing you just pasted
   // reads as the Add button being broken.
@@ -630,7 +652,12 @@ function cardNode(card, i) {
   const a = ageDays(card);
   if (a !== null) sub.appendChild(el("span", null, a === 0 ? "today" : a + "d ago"));
 
-  if (card.sponsorship) sub.appendChild(sponsorChip(card.sponsorship));
+  // At most three labels: the sponsorship history if the reader needs it, the
+  // job type if it is not ordinary full-time, and any requirement.
+  if (card.sponsorship && JobScore.needsSponsorship(PROFILE)) sub.appendChild(sponsorChip(card.sponsorship));
+  if (card.kind && card.kind !== "full-time") sub.appendChild(el("span", "chip kind", KIND_LABELS[card.kind] || card.kind));
+  const req = JobProfile.requirementLabels(card)[0];
+  if (req) sub.appendChild(el("span", "chip req" + (JobProfile.hiddenReason(card, PROFILE) ? " hidden" : ""), req));
   if (card.added) sub.appendChild(el("span", "chip mine", "added by you"));
   const qs = QUEUE_STATUS[card.dedupe_key];
   if (qs) sub.appendChild(el("span", "chip q-" + qs.status, "resume " + qs.status));
@@ -645,27 +672,80 @@ function cardNode(card, i) {
     main.appendChild(el("div", "cardskills", card.matched_skills.slice(0, 9).join(" · ")));
 
   node.appendChild(main);
-  node.addEventListener("click", () => select(i));
+  if (!card.added) node.appendChild(quickActions(card));
+  node.addEventListener("click", () => {
+    select(i);
+    // On a phone the detail is below the list: take the reader to it.
+    if (window.matchMedia && window.matchMedia("(max-width: 1040px)").matches) {
+      const d = $("#detail");
+      if (d && d.scrollIntoView) d.scrollIntoView({ block: "start" });
+    }
+  });
   return node;
 }
 
-function hardRequirement(card) {
-  return (card.requirements || []).some((r) => r !== "no_sponsor_opt_ok");
+const KIND_LABELS = Object.fromEntries(JobProfile.KINDS);
+
+/* Save, Applied, Hide: the three things anyone does with a job, one tap each,
+   without opening it. */
+function quickActions(card) {
+  const box = el("div", "qa");
+  const current = (tracker[card.dedupe_key] || {}).status;
+  [["interested", "Save"], ["applied", "Applied"], ["dismissed", "Hide"]].forEach(([status, label]) => {
+    const b = el("button", "qabtn" + (current === status ? " on" : ""), label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", current === status ? "true" : "false");
+    b.title = { interested: "Save it to your tracker", applied: "Mark that you applied",
+                dismissed: "Hide it from this list" }[status];
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      track(card.dedupe_key, { status: current === status ? null : status, title: card.title,
+                               company: card.company, url: card.url });
+      render();
+      renderTrackCount();
+    });
+    box.appendChild(b);
+  });
+  return box;
+}
+
+function nearMe(card) {
+  const cities = (PROFILE.cities || []).map((c) => c.toLowerCase());
+  const places = (card.locations || []).map((l) => String(l).toLowerCase());
+  return cities.some((c) => places.some((pl) => pl.includes(c)));
+}
+
+/* Each card scored against this reader. Without the skill weights (an old
+   publish, or a failed fetch) the server's score stands. */
+function rescore() {
+  if (!WEIGHTS) return;
+  const now = Date.now();
+  CARDS.forEach((card) => {
+    if (card.added || !card.title_tier) return;
+    const r = JobScore.scoreCard(card, PROFILE, WEIGHTS, now);
+    card.score = r.score;
+    card.explain = r.explain;
+    // The gaps are the reader's own. The server's list was one person's.
+    card.missing_skills = (PROFILE.skills || []).length ? r.missing.slice(0, 8) : [];
+  });
 }
 
 function sponsorChip(sp) {
   let text = SPONSOR_LABELS[sp.signal] || sp.signal;
-  // Filings in the job's own field; older cards only carry the analyst count.
-  const inField = sp.field_certified != null ? sp.field_certified : sp.analyst_certified;
-  const where = sp.field_certified != null ? "in this field" : "analyst";
+  // Filings in the job's own field. A card from before fields existed has no
+  // field_certified key and carries the analyst count; a newer card with a
+  // null one means unknown, and says nothing rather than "0".
+  const hasField = "field_certified" in sp;
+  const inField = hasField ? sp.field_certified : sp.analyst_certified;
+  const where = hasField ? "in this field" : "analyst";
   // Depth matters more than the tier once a company clearly sponsors at all.
   if ((sp.signal === "strong" || sp.signal === "some") && inField != null) {
     text += " · " + inField + " " + where;
   }
   const chip = el("span", "chip " + sp.signal, text);
   if (sp.certified != null) {
-    chip.title = sp.certified.toLocaleString() + " certified H-1B filings, "
-      + inField + (sp.field_certified != null ? " in this job's field" : " in analyst occupations")
+    chip.title = sp.certified.toLocaleString() + " certified H-1B filings"
+      + (inField != null ? ", " + inField + (hasField ? " in this job's field" : " in analyst occupations") : "")
       + (sp.entry_certified ? ", " + sp.entry_certified + " at entry-level wages" : "")
       + (sp.match_method ? " (matched " + sp.match_method + ")" : "");
   }
@@ -674,6 +754,13 @@ function sponsorChip(sp) {
 
 function renderCounts() {
   const by = (fn) => CARDS.filter(fn).length;
+  renderHiddenLine();
+  document.querySelectorAll("#fieldchips button, #kindchips button").forEach((b) => {
+    const key = b.dataset.group === "fields" ? "field" : "kind";
+    const fallback = key === "field" ? "data" : "full-time";
+    const n = by((c) => c.status === "open" && (c[key] || fallback) === b.dataset.v);
+    b.querySelector(".count").textContent = n;
+  });
   document.querySelectorAll("#sponsor .count").forEach((n) => {
     n.textContent = by((c) => c.status === "open" && (c.sponsorship || {}).signal === n.dataset.v);
   });
@@ -745,9 +832,19 @@ function renderDetail(card) {
   });
   if (why) why.appendChild(table);
 
+  /* requirements */
+  const reqs = JobProfile.requirementLabels(card);
+  if (reqs.length) {
+    const r = section(d, "What the posting requires");
+    reqs.forEach((t) => r.appendChild(el("p", "note", t)));
+    const why = JobProfile.hiddenReason(card, PROFILE);
+    if (why) r.appendChild(el("p", "note", "Set aside for you because of your answer about sponsorship. "
+      + "Check the posting if you think it does not apply."));
+  }
+
   /* sponsorship */
   const sp = card.sponsorship || {};
-  const spSec = section(d, "Sponsorship");
+  const spSec = JobScore.needsSponsorship(PROFILE) ? section(d, "Sponsorship history") : el("div");
   if (sp.signal) spSec.appendChild(sponsorChip(sp));
   spSec.appendChild(el("p", "note", sp.detail));
   if (sp.evidence) {
@@ -757,6 +854,15 @@ function renderDetail(card) {
   if (sp.positive_evidence) {
     spSec.appendChild(el("p", "note", "Mixed signals. The posting also says:"));
     spSec.appendChild(el("div", "evidence good", "“" + sp.positive_evidence.trim() + "”"));
+  }
+  if (sp.entry_certified) {
+    spSec.appendChild(el("p", "note", sp.entry_certified + " of its filings were at entry-level wages, "
+      + "which is what a new graduate is usually hired at."));
+  }
+  if (sp.e3_certified || sp.h1b1_certified) {
+    spSec.appendChild(el("p", "note", "Also filed: " + [
+      sp.e3_certified ? sp.e3_certified + " E-3 (Australia)" : "",
+      sp.h1b1_certified ? sp.h1b1_certified + " H-1B1 (Chile, Singapore)" : ""].filter(Boolean).join(", ") + "."));
   }
   if (sp.match_method && sp.match_method !== "no-data" && sp.certified != null) {
     spSec.appendChild(el("p", "note",
@@ -771,7 +877,7 @@ function renderDetail(card) {
     s.appendChild(tags);
   }
   if (card.missing_skills && card.missing_skills.length) {
-    const s = section(d, "Gaps to expect in a screen");
+    const s = section(d, "Skills it asks for that you did not list");
     const tags = el("div", "taglist");
     card.missing_skills.forEach((k) => tags.appendChild(el("span", "tag gap", k)));
     s.appendChild(tags);
@@ -793,8 +899,9 @@ function renderDetail(card) {
   ts.appendChild(row);
 
   // The command that builds a resume for this posting. Copying it is the whole
-  // bridge between a page that cannot reach your disk and a CLI that can.
-  const tailor = section(d, "Tailor a resume");
+  // bridge between a page that cannot reach your disk and a CLI that can. It
+  // is the maintainer's tool, so a visiting student does not see it.
+  const tailor = isOwner() ? section(d, "Tailor a resume") : el("div");
   const cmd = TAILOR_CMD + card.url;
   const copy = el("button", "btn", "Copy the tailor command");
   const shown = el("input", "cmdbox");
@@ -842,7 +949,7 @@ function renderDetail(card) {
   status.id = "queuestatus";
   tailor.appendChild(status);
 
-  if (!HELPER_UP && location.hostname !== "localhost"
+  if (isOwner() && !HELPER_UP && location.hostname !== "localhost"
       && location.hostname !== "127.0.0.1") {
     const hint = el("p", "note");
     const a = el("a", null, "http://localhost:8777");
@@ -936,8 +1043,16 @@ function wire() {
     document.querySelectorAll("#age button").forEach((n) => n.classList.toggle("on", n === b));
     render();
   });
-  ["remoteonly", "trackedonly"].forEach((k) => {
+  ["remoteonly", "trackedonly", "nearonly"].forEach((k) => {
     $("#" + k).addEventListener("change", (e) => { state[k] = e.target.checked; render(); });
+  });
+  $("#showhidden").addEventListener("click", () => { state.showhidden = !state.showhidden; render(); });
+  $("#editprofile").addEventListener("click", () => openOnboarding());
+  // On a phone the rail folds to the reader's summary, so the jobs come first.
+  $("#railtoggle").addEventListener("click", () => {
+    const open = $("#rail").classList.toggle("collapsed") === false;
+    $("#railtoggle").setAttribute("aria-expanded", open ? "true" : "false");
+    $("#railtoggle").textContent = open ? "Done" : "Filters";
   });
   // Filtered and closed cards live in a second file, fetched the first time
   // somebody asks to see them. They outnumber open roles about five to one.
@@ -968,7 +1083,7 @@ function wire() {
     saveAdded();
     CARDS = ADDED.concat(CARDS.filter((c) => !c.added));
     input.value = "";
-    $("#addnote").textContent = "Added. Open it and copy the tailor command.";
+    $("#addnote").textContent = "Added. Open it to save it or mark it applied.";
     render();
     const i = VIEW.findIndex((c) => c.url === url);
     if (i >= 0) select(i);
@@ -2715,13 +2830,209 @@ async function showView(which) {
   }
 }
 
+/* ---- the reader's profile ----
+   Onboarding asks three things: do you need sponsorship, what fields, where.
+   The answers decide which job files load, how each job is scored and what is
+   set aside. Shown on a first visit and from "Change your answers". */
+const fieldIds = () => Object.keys(FIELD_LABELS);
+
+function buildChips(id, group, entries) {
+  const box = $("#" + id);
+  box.textContent = "";
+  entries.forEach(([value, label]) => {
+    const b = el("button", "chipbtn");
+    b.type = "button"; b.dataset.v = value; b.dataset.group = group;
+    b.appendChild(el("span", null, label));
+    b.appendChild(el("span", "count"));
+    const sync = () => {
+      const on = state[group].has(value);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    };
+    b.addEventListener("click", () => {
+      state[group].has(value) ? state[group].delete(value) : state[group].add(value);
+      sync(); render();
+    });
+    sync();
+    box.appendChild(b);
+  });
+}
+
+/* The chips for what is loaded: the reader's fields, and the job types. */
+function renderRail() {
+  const present = new Set(CARDS.map((c) => c.field || "data"));
+  const fields = (PROFILE.fields.length ? PROFILE.fields : [...present]).filter((f) => present.has(f));
+  buildChips("fieldchips", "fields", fields.map((f) => [f, FIELD_LABELS[f] || f]));
+  $("#fieldchips").closest("section").hidden = fields.length < 2;
+  buildChips("kindchips", "kinds", JobProfile.KINDS.filter(([k]) => PROFILE.kinds.includes(k)));
+  $("#profilesummary").textContent = JobProfile.summary(PROFILE, FIELD_LABELS);
+  $("#editprofile").textContent = JobProfile.isComplete(PROFILE) ? "Change your answers" : "Set up your search";
+  $("#nearwrap").hidden = !PROFILE.cities.length;
+  $("#sponsorbox").hidden = !JobScore.needsSponsorship(PROFILE);
+  renderCounts();
+}
+
+function renderHiddenLine() {
+  const reasons = {};
+  CARDS.forEach((c) => {
+    if (c.status !== "open" || c.added) return;
+    const why = JobProfile.hiddenReason(c, PROFILE);
+    if (why) reasons[why] = (reasons[why] || 0) + 1;
+  });
+  const total = Object.values(reasons).reduce((a, b) => a + b, 0);
+  $("#hiddenbox").hidden = !total;
+  if (!total) return;
+  const parts = Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => r + " (" + n + ")");
+  $("#hiddenline").textContent = total + " set aside for you. " + parts.join(" · ");
+  $("#showhidden").textContent = state.showhidden ? "Hide them again" : "Show them";
+}
+
+/* Load the job files for the reader's fields. Before onboarding, or against a
+   publish from before fields existed, the single jobs.json. */
+async function loadJobs(opts) {
+  const fields = (META.fields || []).map((f) => f.id);
+  const wanted = PROFILE.fields.filter((f) => fields.includes(f));
+  if (!JobProfile.isComplete(PROFILE) || !wanted.length) {
+    return fetch("data/jobs.json", opts).then((r) => r.json());
+  }
+  const lists = await Promise.all(wanted.map((f) =>
+    fetch("data/jobs/" + f + ".json", opts).then((r) => r.json()).catch(() => [])));
+  const seen = new Set();
+  return lists.flat().filter((c) => c && c.id && !seen.has(c.id) && seen.add(c.id));
+}
+
+async function loadWeights(opts) {
+  try {
+    const list = await fetch("data/skills.json", opts).then((r) => r.json());
+    const map = {};
+    (Array.isArray(list) ? list : []).forEach((s) => { if (s && s.name) map[s.name] = s.weight; });
+    WEIGHTS = Object.keys(map).length ? map : null;
+    const dl = $("#ob-skilllist");
+    if (dl && WEIGHTS) { dl.textContent = ""; Object.keys(map).sort().forEach((n) => { const o = el("option"); o.value = n; dl.appendChild(o); }); }
+  } catch { WEIGHTS = null; }
+}
+
+let OB_STEP = 1;
+function obShow(step) {
+  OB_STEP = step;
+  document.querySelectorAll(".obstep").forEach((f) => { f.hidden = +f.dataset.step !== step; });
+  document.querySelectorAll(".obsteps li").forEach((li, i) => li.classList.toggle("on", i < step));
+  $("#ob-back").hidden = step === 1;
+  $("#ob-next").hidden = step === 3;
+  $("#ob-done").hidden = step !== 3;
+  $("#ob-error").textContent = "";
+  const first = $(`.obstep[data-step="${step}"] input, .obstep[data-step="${step}"] select`);
+  if (first && first.focus) first.focus();
+}
+
+function obRadio(box, name, entries, checked) {
+  box.textContent = "";
+  entries.forEach(([value, label]) => {
+    const l = el("label", "obopt");
+    const i = el("input"); i.type = "radio"; i.name = name; i.value = value; i.checked = value === checked;
+    l.appendChild(i); l.appendChild(el("span", null, label));
+    box.appendChild(l);
+  });
+}
+function obChecks(box, entries, checked) {
+  box.textContent = "";
+  entries.forEach(([value, label]) => {
+    const l = el("label", "obopt");
+    const i = el("input"); i.type = "checkbox"; i.value = value; i.checked = checked.includes(value);
+    l.appendChild(i); l.appendChild(el("span", null, label));
+    box.appendChild(l);
+  });
+}
+const obChecked = (sel) => [...document.querySelectorAll(sel + " input:checked")].map((i) => i.value);
+const splitList = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
+
+function openOnboarding() {
+  const p = PROFILE;
+  obRadio($("#ob-sponsor"), "ob-sponsor", JobProfile.SPONSORSHIP, p.sponsorship);
+  const stage = $("#ob-f1stage"); stage.textContent = "";
+  JobProfile.F1_STAGES.forEach(([v, label]) => { const o = el("option", null, label); o.value = v; stage.appendChild(o); });
+  if (p.f1Stage) stage.value = p.f1Stage;
+  $("#ob-f1").hidden = p.sponsorship !== "f1";
+  const fields = (fieldIds().length ? fieldIds().map((f) => [f, FIELD_LABELS[f]]) : [["data", "Data & analytics"]])
+    .sort((a, b) => a[1].localeCompare(b[1]));
+  obChecks($("#ob-fields"), fields, p.fields);
+  const deg = $("#ob-degree"); deg.textContent = "";
+  [["", "Choose"]].concat(JobProfile.DEGREES).forEach(([v, label]) => { const o = el("option", null, label); o.value = v; deg.appendChild(o); });
+  deg.value = p.degree || "";
+  $("#ob-grad").value = p.gradDate || "";
+  $("#ob-cities").value = p.cities.join(", ");
+  $("#ob-remote").checked = p.remoteOk;
+  obChecks($("#ob-kinds"), JobProfile.KINDS, p.kinds);
+  $("#ob-skills").value = p.skills.join(", ");
+  obShow(1);
+  $("#onboard").showModal();
+}
+
+function obValidate(step) {
+  if (step === 1 && !document.querySelector("#ob-sponsor input:checked"))
+    return "Choose one answer, so the list leaves out jobs you cannot take.";
+  if (step === 2 && !obChecked("#ob-fields").length) return "Pick at least one field.";
+  if (step === 3 && !obChecked("#ob-kinds").length) return "Pick at least one job type.";
+  return "";
+}
+
+async function finishOnboarding() {
+  const known = WEIGHTS ? Object.keys(WEIGHTS) : [];
+  const canon = (s) => known.find((k) => k.toLowerCase() === s.toLowerCase()) || s;
+  PROFILE = JobProfile.save(window.localStorage, {
+    sponsorship: (document.querySelector("#ob-sponsor input:checked") || {}).value,
+    f1Stage: $("#ob-f1stage").value,
+    fields: obChecked("#ob-fields"),
+    degree: $("#ob-degree").value || null,
+    gradDate: $("#ob-grad").value,
+    cities: splitList($("#ob-cities").value),
+    remoteOk: $("#ob-remote").checked,
+    kinds: obChecked("#ob-kinds"),
+    skills: splitList($("#ob-skills").value).map(canon),
+  });
+  $("#onboard").close();
+  state.fields = new Set(); state.kinds = new Set(); state.showhidden = false;
+  await reloadJobs();
+}
+
+async function reloadJobs() {
+  try {
+    const fresh = await loadJobs({ cache: "no-cache" });
+    CARDS = ADDED.concat(fresh, FILTERED || []);
+  } catch {
+    banner("Could not load the jobs for your fields. Try reloading the page.");
+  }
+  rescore();
+  renderRail();
+  render();
+  if (VIEW.length) select(0);
+}
+
+function wireOnboarding() {
+  $("#ob-sponsor").addEventListener("change", () => {
+    $("#ob-f1").hidden = (document.querySelector("#ob-sponsor input:checked") || {}).value !== "f1";
+  });
+  $("#ob-next").addEventListener("click", () => {
+    const err = obValidate(OB_STEP);
+    if (err) { $("#ob-error").textContent = err; return; }
+    obShow(OB_STEP + 1);
+  });
+  $("#ob-back").addEventListener("click", () => obShow(OB_STEP - 1));
+  $("#onboardform").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const err = obValidate(3);
+    if (err) { $("#ob-error").textContent = err; return; }
+    finishOnboarding();
+  });
+}
+
 /* ---- boot ---- */
 async function boot() {
   readHash();
   $("#minscore").value = state.minscore;
   $("#minscoreout").textContent = state.minscore;
   $("#search").value = state.q;
-  ["remoteonly", "trackedonly", "showclosed", "showdropped"].forEach((k) => { $("#" + k).checked = state[k]; });
+  ["remoteonly", "trackedonly", "showclosed", "showdropped", "nearonly"].forEach((k) => { $("#" + k).checked = state[k]; });
   document.querySelectorAll("#age button").forEach((n) => n.classList.toggle("on", n.dataset.v === state.age));
 
   try {
@@ -2733,11 +3044,10 @@ async function boot() {
     // did nothing. `cache: "no-cache"` forces a conditional request, so an
     // unchanged file still costs only a 304.
     const opts = { cache: "no-cache" };
-    const [cards, meta] = await Promise.all([
-      fetch("data/jobs.json", opts).then((r) => r.json()),
-      fetch("data/meta.json", opts).then((r) => r.json()),
-    ]);
-    CARDS = cards; META = meta;
+    META = await fetch("data/meta.json", opts).then((r) => r.json());
+    FIELD_LABELS = Object.fromEntries((META.fields || []).map((f) => [f.id, f.label]));
+    const [cards] = await Promise.all([loadJobs(opts), loadWeights(opts)]);
+    CARDS = cards;
   } catch {
     banner("Could not load the job data. If this is a fresh checkout, run the refresh workflow first.");
     CARDS = []; META = {};
@@ -2747,10 +3057,14 @@ async function boot() {
   CARDS = ADDED.concat(CARDS);
 
   await probeHelper();
+  document.querySelectorAll(".owneronly").forEach((n) => { n.hidden = !isOwner(); });
+  rescore();
 
   buildChecks("sponsor", ["strong", "says_yes", "some", "never_filed", "unknown", "explicit_no"], SPONSOR_LABELS);
   buildChecks("source", META.sources || []);
   wire();
+  wireOnboarding();
+  renderRail();
 
   if (META.updated_at) {
     const mins = Math.floor((Date.now() - Date.parse(META.updated_at)) / 60000);
@@ -2778,9 +3092,13 @@ async function boot() {
   }
 
   renderTrackCount();
+  if (!JobProfile.isComplete(PROFILE)) openOnboarding();
   // A bookmarked URL can arrive with the filtered view already on.
   if (state.showdropped || state.showclosed) await loadFiltered();
   render();
-  if (VIEW.length) select(0);
+  // On a phone the detail sits below the list, so selecting the first job
+  // would scroll the reader past everything else on arrival.
+  if (VIEW.length && !narrow()) select(0);
 }
+const narrow = () => !!(window.matchMedia && window.matchMedia("(max-width: 1040px)").matches);
 boot();

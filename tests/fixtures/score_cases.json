@@ -1,0 +1,203 @@
+{
+ "now": "2026-12-03T12:00:00Z",
+ "cases": [
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": true,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "A",
+    "matched_skills": [
+     "SQL",
+     "Python",
+     "Tableau",
+     "Excel",
+     "Pandas",
+     "Looker"
+    ],
+    "posted_at": "2026-12-03T08:00:00Z",
+    "sponsorship": {
+     "signal": "strong"
+    }
+   },
+   "score": 99
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [
+     "Austin, TX"
+    ],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "A-partial",
+    "matched_skills": [
+     "SQL"
+    ],
+    "posted_at": "2026-12-01T08:00:00Z",
+    "sponsorship": {
+     "signal": "some"
+    }
+   },
+   "score": 62
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": true,
+    "location_confidence": "high",
+    "locations": [
+     "Boston, MA"
+    ],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "B",
+    "matched_skills": [],
+    "posted_at": "2026-11-20T00:00:00Z",
+    "sponsorship": {
+     "signal": "unknown"
+    }
+   },
+   "score": 37
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "low",
+    "locations": [],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "C",
+    "matched_skills": [
+     "Java",
+     "Docker",
+     "Kubernetes"
+    ],
+    "posted_at": null,
+    "sponsorship": {
+     "signal": "never_filed"
+    }
+   },
+   "score": 51
+  },
+  {
+   "card": {
+    "is_us": false,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "A",
+    "matched_skills": [
+     "CAD",
+     "FEA",
+     "GD&T"
+    ],
+    "posted_at": "2026-10-01T00:00:00Z",
+    "sponsorship": {
+     "signal": "says_yes"
+    }
+   },
+   "score": 60
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [],
+    "min_years": 5,
+    "title_level": "II",
+    "title_tier": "A",
+    "matched_skills": [
+     "Python",
+     "SQL"
+    ],
+    "posted_at": "2026-12-02T12:00:00Z",
+    "sponsorship": {
+     "signal": "strong"
+    }
+   },
+   "score": 63
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [],
+    "min_years": 3,
+    "title_level": "III",
+    "title_tier": "B",
+    "matched_skills": [
+     "Excel"
+    ],
+    "posted_at": "2026-11-26T12:00:00Z",
+    "sponsorship": {
+     "signal": "explicit_no"
+    }
+   },
+   "score": 29
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": false,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [
+     "Denver, CO"
+    ],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "B",
+    "matched_skills": [
+     "Excel",
+     "Tableau",
+     "Power BI"
+    ],
+    "posted_at": "2026-12-02T12:00:00Z",
+    "sponsorship": {
+     "signal": "unknown"
+    }
+   },
+   "score": 56
+  },
+  {
+   "card": {
+    "is_us": true,
+    "is_remote": true,
+    "is_hybrid": false,
+    "location_confidence": "high",
+    "locations": [],
+    "min_years": null,
+    "title_level": null,
+    "title_tier": "A-partial",
+    "matched_skills": [
+     "Excel",
+     "Tableau",
+     "Power BI"
+    ],
+    "posted_at": "2026-12-02T12:00:00Z",
+    "sponsorship": {
+     "signal": "never_filed"
+    }
+   },
+   "score": 66
+  }
+ ]
+}

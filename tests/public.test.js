@@ -1,0 +1,149 @@
+/* The page as a visiting student sees it: no maintainer tools, three questions
+   on the first visit, and a list shaped by the answers. Synthetic cards, so
+   the checks do not depend on what the last refresh happened to collect.
+   Run: node --test tests/ */
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs"), path = require("path");
+const { JSDOM } = require("jsdom");
+
+const ROOT = path.join(__dirname, "..", "docs");
+const HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const PAGE_JS = [...HTML.matchAll(/<script src="([^"]+)"><\/script>/g)]
+  .map((m) => fs.readFileSync(path.join(ROOT, m[1]), "utf8")).join("\n;\n");
+
+const now = new Date().toISOString();
+const card = (id, field, extra = {}) => Object.assign({
+  id, dedupe_key: "k" + id, company: "Co " + id, source: "greenhouse", url: "https://example.com/" + id,
+  title: "Job " + id, locations: ["Austin, TX"], location_primary: "austin|TX", is_remote: false,
+  is_hybrid: false, is_us: true, location_confidence: "high", posted_at: now, snippet: "",
+  score: 70, matched_skills: ["SQL", "Python"], missing_skills: [], min_years: null,
+  title_tier: "A", title_level: null, status: "open", drop_reason: null, field, kind: "full-time",
+  requirements: [], sponsorship: { signal: "strong", detail: "100 certified filings" },
+}, extra);
+
+const FIELDS = {
+  data: [card(1, "data"), card(2, "data", { requirements: ["requires_citizenship"] }),
+         card(3, "data", { kind: "internship" })],
+  software: [card(4, "software"), card(5, "software", { requirements: ["requires_clearance"] }),
+             card(6, "software", { requirements: ["no_sponsor_opt_ok"] })],
+};
+const META = {
+  updated_at: now, open: 6, sources: ["greenhouse"], has_sponsorship_data: true,
+  fields: [{ id: "data", label: "Data & analytics", open: 3 }, { id: "software", label: "Software engineering", open: 3 }],
+};
+const SKILLS = [{ name: "SQL", weight: 3 }, { name: "Python", weight: 3 }];
+
+async function page(stored = {}) {
+  const store = Object.assign({}, stored);
+  const fetched = [];
+  const dom = new JSDOM(HTML, { runScripts: "outside-only", url: "https://example.github.io/jobradar/",
+                                pretendToBeVisual: true });
+  const w = dom.window;
+  const json = (body) => Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+  w.fetch = (u) => {
+    fetched.push(u);
+    if (u.includes("/api/")) return Promise.reject(new Error("ECONNREFUSED"));
+    if (u.includes("meta.json")) return json(META);
+    if (u.includes("skills.json")) return json(SKILLS);
+    const m = u.match(/data\/jobs\/(\w+)\.json/);
+    if (m) return json(FIELDS[m[1]] || []);
+    if (u.includes("data/jobs.json")) return json(FIELDS.data);
+    return json([]);
+  };
+  w.AbortController = class { constructor() { this.signal = {}; } abort() {} };
+  Object.defineProperty(w, "localStorage", { value: {
+    getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; }, clear: () => {} } });
+  w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  w.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  w.Element.prototype.scrollIntoView = function () {};
+  w.eval(PAGE_JS);
+  await new Promise((r) => setTimeout(r, 300));
+  const $ = (s) => w.document.querySelector(s);
+  const titles = () => [...w.document.querySelectorAll("#list .cardtitle")].map((n) => n.textContent);
+  return { w, $, store, fetched, titles, settle: () => new Promise((r) => setTimeout(r, 200)) };
+}
+
+async function onboard(p, { sponsor, fields, kinds }) {
+  const { $, w } = p;
+  w.document.querySelector(`#ob-sponsor input[value="${sponsor}"]`).click();
+  $("#ob-next").click();
+  w.document.querySelectorAll("#ob-fields input").forEach((i) => { i.checked = fields.includes(i.value); });
+  $("#ob-next").click();
+  if (kinds) w.document.querySelectorAll("#ob-kinds input").forEach((i) => { i.checked = kinds.includes(i.value); });
+  $("#onboardform").dispatchEvent(new w.Event("submit", { cancelable: true }));
+  await p.settle();
+}
+
+test("a first visit asks the three questions and hides the maintainer's tools", async () => {
+  const p = await page();
+  assert.ok(p.$("#onboard").open, "onboarding is open");
+  assert.ok(p.$("#refresh").hidden && p.$("#helper").hidden);
+  p.w.document.querySelector("#list .card").click();
+  assert.ok(!/tailor/i.test(p.$("#detail").textContent), "no tailor command for a visitor");
+});
+
+test("onboarding will not move on without an answer", async () => {
+  const p = await page();
+  p.$("#ob-next").click();
+  assert.match(p.$("#ob-error").textContent, /Choose one answer/);
+  assert.ok(!p.w.document.querySelector('.obstep[data-step="1"]').hidden);
+});
+
+test("someone on F-1 does not see jobs they cannot take, and can see why", async () => {
+  const p = await page();
+  await onboard(p, { sponsor: "f1", fields: ["data", "software"] });
+  const profile = JSON.parse(p.store["jobradar.profile.v1"]);
+  assert.strictEqual(profile.sponsorship, "f1");
+  assert.ok(p.fetched.some((u) => u.includes("data/jobs/software.json")), "loads the chosen fields' files");
+  assert.deepStrictEqual(p.titles().sort(), ["Job 1", "Job 3", "Job 4", "Job 6"]);
+  assert.match(p.$("#hiddenline").textContent, /2 set aside for you\. US citizens only \(1\)/);
+  p.$("#showhidden").click();
+  assert.strictEqual(p.titles().length, 6, "one click shows them");
+  // OPT-welcome is visible and labelled as such.
+  assert.ok([...p.w.document.querySelectorAll(".chip.req")].some((c) => /OPT welcome/.test(c.textContent)));
+});
+
+test("a citizen sees every job, with no sponsorship filter or labels", async () => {
+  const p = await page();
+  await onboard(p, { sponsor: "citizen", fields: ["data", "software"] });
+  assert.strictEqual(p.titles().length, 6);
+  assert.ok(p.$("#hiddenbox").hidden);
+  assert.ok(p.$("#sponsorbox").hidden);
+  assert.strictEqual(p.w.document.querySelectorAll("#list .chip.strong").length, 0);
+  assert.ok([...p.w.document.querySelectorAll(".chip.req")].some((c) => /citizens only/i.test(c.textContent)));
+});
+
+test("job types and fields filter with one tap", async () => {
+  const p = await page();
+  await onboard(p, { sponsor: "citizen", fields: ["data", "software"] });
+  p.w.document.querySelector('#kindchips button[data-v="internship"]').click();
+  assert.deepStrictEqual(p.titles(), ["Job 3"]);
+  p.w.document.querySelector('#kindchips button[data-v="internship"]').click();
+  p.w.document.querySelector('#fieldchips button[data-v="software"]').click();
+  assert.deepStrictEqual(p.titles().sort(), ["Job 4", "Job 5", "Job 6"]);
+});
+
+test("a profile that only wants internships starts with only internships", async () => {
+  const p = await page();
+  await onboard(p, { sponsor: "citizen", fields: ["data"], kinds: ["internship"] });
+  assert.deepStrictEqual([...p.w.document.querySelectorAll("#kindchips button")].map((b) => b.dataset.v), ["internship"]);
+});
+
+test("Hide removes a job from the list, and Saved keeps it findable", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
+  assert.ok(!p.$("#onboard").open, "a returning reader is not asked again");
+  const first = p.titles()[0];
+  const hide = [...p.w.document.querySelectorAll("#list .card")[0].querySelectorAll(".qabtn")].find((b) => b.textContent === "Hide");
+  hide.click();
+  assert.ok(!p.titles().includes(first));
+  p.$("#trackedonly").click();
+  assert.ok(p.titles().includes(first));
+});
+
+test("scores are the reader's: a citizen's score does not count sponsorship", async () => {
+  const p = await page({ "jobradar.profile.v1": JSON.stringify({ sponsorship: "citizen", fields: ["data"] }) });
+  p.w.document.querySelector("#list .card").click();
+  assert.ok(!/Sponsorship/.test([...p.w.document.querySelectorAll("table.explain .lbl")].map((n) => n.textContent).join()));
+});

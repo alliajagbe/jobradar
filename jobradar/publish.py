@@ -33,12 +33,16 @@ def group(jobs: list[dict]) -> list[dict]:
             {"source": m["source"], "url": m["url"], "company": m["company"]}
             for m in members[1:]
         ]
+        # No `explain`: the page scores each card against its reader's own
+        # profile (docs/js/score.js) and writes its own explanation. Shipping
+        # the server's copy as well cost a third of every card.
         card = {k: primary.get(k) for k in (
             "id", "dedupe_key", "company", "source", "url", "title", "locations",
-            "location_primary", "is_remote", "is_us", "location_confidence",
-            "posted_at", "snippet", "score", "explain", "matched_skills",
-            "missing_skills", "min_years", "title_tier", "sponsorship",
-            "status", "drop_reason", "field", "kind", "requirements",
+            "location_primary", "is_remote", "is_hybrid", "is_us",
+            "location_confidence", "posted_at", "snippet", "score",
+            "matched_skills", "missing_skills", "min_years", "title_tier",
+            "title_level", "sponsorship", "status", "drop_reason", "field", "kind",
+            "requirements",
         )}
         card["first_seen"] = min(m.get("first_seen", "") for m in members)
         card["last_seen"] = max(m.get("last_seen", "") for m in members)
@@ -129,6 +133,13 @@ def publish(jobs: list[dict], report=None) -> tuple[int, int]:
         encoding="utf-8",
     )
 
+    # The skill lexicon, for the page's skill picker and its scoring. The
+    # aliases stay on the server: cards already carry the canonical names.
+    _write(config.DOCS_DATA_DIR / "skills.json", [
+        {"name": s.canonical, "weight": s.weight, "fields": sorted(s.fields)}
+        for s in taxonomy.skills()
+    ])
+
     actions_url = config.ACTIONS_URL
     meta = {
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -140,6 +151,7 @@ def publish(jobs: list[dict], report=None) -> tuple[int, int]:
         "sources": sorted({c["source"] for c in cards}),
         "has_sponsorship_data": config.SPONSORS_CSV_GZ.exists(),
         "max_age_days": config.PUBLISH_MAX_AGE_DAYS,
+        "skill_saturation": config.SKILL_SATURATION,
         "fields": [
             {"id": f.id, "label": f.label, "open": len(by_field.get(f.id, []))}
             for f in taxonomy.fields()

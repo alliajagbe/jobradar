@@ -143,8 +143,16 @@ discounted on sight.
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest tests/ -q
+.venv/bin/python -m pytest tests/ -q                                       # pipeline
+node --test tests/score.test.js tests/profile.test.js tests/public.test.js  # page logic
+node tests/page.test.js                                                    # the page, end to end
 ```
+
+The page scores each job in the reader's browser (`docs/js/score.js`) with the
+same rules as `jobradar/score.py`. `tests/fixtures/score_cases.json` holds the
+scores both must produce, and a test on each side holds it to them. Change the
+scoring in both places, then regenerate with
+`.venv/bin/python tests/test_score_parity.py --write`.
 
 The gate tests matter most. The single most important assertion is that
 "Applicants must be authorized to work in the United States" does **not** filter

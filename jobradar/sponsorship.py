@@ -179,16 +179,17 @@ class Signal:
 def field_certified(stats: EmployerStats | None, soc_codes) -> int | None:
     """H-1B certified filings in a field's occupations.
 
-    A table written before SOC counts existed has no socs, and every employer
-    would read zero. Falling back to the analyst count keeps the old behaviour
-    for the data field until the table is rebuilt.
+    None means unknown. A table written before SOC counts existed has no
+    socs: for the data field the analyst count stands in, as it always has;
+    for any other field the count is unknown, which is not the same as zero.
+    "0 in this field" on a big software sponsor would be false.
     """
     if stats is None:
         return None
     if not soc_codes:
         return stats.analyst_certified
     if not stats.socs:
-        return stats.analyst_certified if set(soc_codes) & config.ANALYST_SOC_CODES else 0
+        return stats.analyst_certified if set(soc_codes) & config.ANALYST_SOC_CODES else None
     return stats.soc_certified(soc_codes)
 
 
@@ -246,9 +247,12 @@ def resolve(
                       None, None, match_method, match_score, **facts)
 
     where = f"in {field_label.lower()}" if field_label else "in analyst roles"
-    if (stats.certified >= config.SPONSOR_STRONG_CERTIFIED
-            and (in_field or 0) >= config.SPONSOR_STRONG_FIELD_SOC):
-        detail = f"{stats.certified} certified filings, {in_field} {where}"
+    # With the field count unknown, the total alone decides, as it would for
+    # anyone reading the filings without occupation codes.
+    if stats.certified >= config.SPONSOR_STRONG_CERTIFIED and (
+            in_field is None or in_field >= config.SPONSOR_STRONG_FIELD_SOC):
+        detail = (f"{stats.certified} certified filings"
+                  + (f", {in_field} {where}" if in_field is not None else ""))
         return Signal("strong", detail, verdict, None, None, stats.certified,
                       stats.analyst_certified, match_method, match_score, **facts)
 

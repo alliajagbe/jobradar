@@ -88,7 +88,13 @@ def test_a_sponsor_is_strong_in_the_field_it_files_in():
 def test_an_old_table_without_soc_counts_falls_back_to_analyst_filings():
     stats = _stats(analyst_certified=10)
     assert _resolve(stats, "data").signal == "strong"
-    assert _resolve(stats, "hardware").field_certified == 0
+
+
+def test_an_old_table_says_unknown_for_other_fields_not_zero():
+    # "0 in this field" on a big software sponsor would be false.
+    r = _resolve(_stats(analyst_certified=0), "software")
+    assert r.field_certified is None
+    assert r.signal == "strong" and "in software" not in r.detail.lower()
 
 
 def test_the_signal_carries_the_new_facts():
