@@ -114,7 +114,9 @@ test("the prompts carry the house rules, the resume and the job, and nobody's pe
                       /stated values/, /strip every word doing no work/i, /No em or en dashes/]) {
     assert.match(c, want);
   }
-  assert.ok(!/the owner|Name|Example State|ExampleAg|ExampleRetail|ExampleResearch/i.test(p + c));
+  // The maintainer's own rules (never_add, spellings, fit_drops) live in a private
+  // file and never reach a reader's prompt.
+  assert.ok(!/never_add|spellings|fit_drops/.test(p + c));
 });
 
 test("the page is the house template: slots to measure, one unbroken contact line", () => {

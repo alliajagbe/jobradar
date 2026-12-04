@@ -9,7 +9,6 @@ max_years_accepted: 5        # postings asking for more than this are dropped
 locations:
   # Cities that score full location points. Everywhere else in the US scores 12.
   preferred:
-    - Winston-Salem
     - Charlotte
     - Raleigh
     - Durham

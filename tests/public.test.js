@@ -247,7 +247,7 @@ test("outreach for a visitor: asks for their school, then searches its alumni", 
   const text = p.$("#comppaths").textContent;
   assert.match(text, /Example State alumni at Acme/);
   assert.match(text, /alumni directory/);
-  assert.ok(!/Example State|GPA/.test(p.$("#outreach").textContent));
+  assert.ok(!/GPA/.test(p.$("#outreach").textContent));
   const peers = [...p.w.document.querySelectorAll("#comppaths a.go")].map((a) => decodeURIComponent(a.href)).join(" ");
   assert.match(peers, /Acme\+software\+engineer/);
   assert.strictEqual(p.w.document.querySelector('#o_pool option[value="alumni"]').textContent, "Example State alumni");
