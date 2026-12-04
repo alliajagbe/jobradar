@@ -676,33 +676,6 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 .obactions .btn { min-height: 38px; padding: 8px 16px; }
 
 /* ---- visa dates ---- */
-.visa { padding: 16px 0 0; }
-.visa > * { max-width: 920px; margin-left: auto; margin-right: auto; }
-.visahead h2 { font-size: 18px; margin: 0 0 4px; }
-.visahead .note.legal { margin: 8px 0 14px; }
-.visaform { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.visaform fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin: 0; background: var(--panel); }
-.visaform legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
-.visaform label { display: block; font-size: 13px; margin: 6px 0; }
-.visaform input[type=date] { display: block; margin-top: 3px; min-height: 34px; font: inherit; padding: 2px 6px;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--hover); color: inherit; }
-.vjob { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: end; margin-bottom: 6px; }
-.vjob label { margin: 0; }
-.small { font-size: 12px; }
-.visacards { display: grid; gap: 12px; }
-.vcard { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.vcard.now { border-left: 4px solid var(--accent); }
-.vcard.late { border-left: 4px solid var(--bad); }
-.vcard h3 { margin: 0 0 6px; font-size: 15px; }
-.vcard .vhead { font-weight: 600; margin: 0 0 6px; }
-.vcard p { margin: 4px 0; font-size: 13.5px; }
-.vcard .rule { color: var(--ink-dim); font-size: 12.5px; }
-.vcard .rule a { color: var(--accent); }
-.vcard .checklist { margin: 4px 0 6px 18px; padding: 0; font-size: 13.5px; }
-.meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 6px 0; }
-.meter span { display: block; height: 100%; background: var(--accent); }
-.vcard.late .meter span { background: var(--bad); }
-.visafoot { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 
 .note.good { color: var(--accent); }
 
@@ -723,7 +696,7 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 
 /* Form fields across the tabs. */
 .outreachadd input, .outreachadd select, .candsearch input[type="text"], .candsearch #q_topic, .candsearch #q_company, .candopts select,
-#q_paste, .schoolform input, .rstep textarea, .rstep select, .visaform input[type=date],
+#q_paste, .schoolform input, .rstep textarea, .rstep select,
 .stagesel, #outreachtable .fdate, .onboard input[type="text"], .onboard input[type="month"], .onboard select {
   background: var(--hover); border-color: var(--line); color: var(--ink); border-radius: 8px;
 }
@@ -731,11 +704,8 @@ dialog.onboard { max-width: 560px; width: calc(100vw - 32px); padding: 24px 26px
 #trackertable, #outreachtable, #candidatestable { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; }
 #trackertable th:first-child, #trackertable td:first-child { padding-left: 14px; }
 #trackertable tbody tr:last-child td, #outreachtable tbody tr:last-child td, #candidatestable tbody tr:last-child td { border-bottom: 0; }
-#trackertable a, #outreachtable a, .complist a, .vcard .rule a, .rgap a { color: var(--ink); }
-.vcard { background: var(--panel); border-radius: var(--radius); padding: 16px 18px; }
-.vcard.now { border-left: 3px solid var(--accent); }
-.vcard.late { border-left: 3px solid var(--bad); }
-.visaform fieldset, .schoolbox, .candidates, .outreachadd, .poolstat { border-radius: var(--radius); }
+#trackertable a, #outreachtable a, .complist a, .rgap a { color: var(--ink); }
+.schoolbox, .candidates, .outreachadd, .poolstat { border-radius: var(--radius); }
 .chipbtn {
   font: inherit; font-size: 12.5px; padding: 2px 9px; margin: 0 4px 4px 0; cursor: pointer;
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
@@ -986,7 +956,7 @@ body.view-resume .foot { display: none; }
 .rbtns { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 14px; }
 .rbtns.two .btn { flex: 1 1 200px; min-height: 46px; font-size: 15px; }
 .btn.wide { width: 100%; min-height: 50px; font-size: 15.5px; margin-top: 4px; }
-.rules {
+.rstep .rules {
   margin: 0 0 12px; padding: 14px 16px; font-size: 13.5px; line-height: 1.8; color: var(--ink-dim);
   background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
 }
@@ -1044,4 +1014,110 @@ body.view-resume .foot { display: none; }
   .rcontrols { border-right: 0; overflow: visible; }
   .rpreview { min-height: 70vh; align-items: flex-start; }
   .rhint { display: none; }
+}
+
+
+/* ---- visa dates ---- */
+.visa { padding: 40px 0 72px; }
+.visahead { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.visahead h2 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px; }
+.visahead p { margin: 0; font-size: 15px; max-width: 640px; }
+.visahead #visaics { flex: none; min-height: 42px; font-size: 14.5px; }
+.legalbanner {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 22px; padding: 12px 18px;
+  font-size: 14.5px; line-height: 1.5; color: var(--warn);
+  background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 8px;
+}
+.legalbanner .ico { flex: none; margin-top: 3px; }
+
+.visaform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0 0 22px; }
+.visaform fieldset {
+  display: flex; flex-direction: column; margin: 0; padding: 22px 22px 22px; min-width: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.visaform fieldset[hidden] { display: none; }
+.visaform legend { float: left; width: 100%; padding: 0; margin: 0 0 14px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.visaform legend + * { clear: both; }
+.visaform label { display: block; margin: 0 0 14px; font-size: 14px; color: var(--ink-dim); }
+.visaform label[hidden] { display: none; }
+.visaform label .muted { color: var(--ink-dim); }
+.visaform input[type=date] {
+  display: block; width: 100%; margin-top: 8px; min-height: 40px; padding: 6px 12px;
+  font: 14px var(--mono); color: var(--ink); background: var(--hover);
+  border: 1px solid var(--line-strong); border-radius: 8px; color-scheme: light dark;
+}
+.visaform input[type=date]:focus-visible { outline: 2px solid var(--ink-dim); outline-offset: 1px; }
+.visaform .jobsfs > p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.vjob { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; align-items: end; margin-bottom: 14px; }
+.vjob label { margin: 0; min-width: 0; }
+.vjob input[type=date] { min-width: 0; padding: 6px 8px; font-size: 13px; }
+.vjob .linkbtn { grid-column: 1 / -1; justify-self: end; padding: 0; font-size: 13px; color: var(--ink-mute); }
+.vjob .linkbtn:hover { color: var(--bad); }
+.addjob { margin-top: auto; width: 100%; min-height: 40px; justify-content: center; }
+
+.visacards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.vcard { grid-column: span 1; margin: 0; padding: 24px 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.vcard.full { grid-column: 1 / -1; }
+.vtop { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.vcard h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+.vcount { font-size: 13.5px; color: var(--ink-dim); white-space: nowrap; }
+.vhead {
+  margin: 0 0 14px; padding: 13px 18px; font-size: 15px; line-height: 1.5; color: var(--ink);
+  background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
+}
+.vcard.now .vhead { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+.vcard.warn .vhead { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.vcard.late .vhead { color: var(--bad); background: var(--bad-soft); border-color: var(--bad-line); }
+.vtext { margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
+.vcard > .btn { margin: 0 0 6px; }
+.meter { height: 6px; margin: 0 0 14px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.vcard.warn .meter span { background: var(--warn); }
+.vcard.late .meter span { background: var(--bad); }
+
+.rules { margin-top: 6px; }
+.rule {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 18px;
+  margin: 0; padding: 11px 0; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim);
+  border-top: 1px solid var(--line);
+}
+.rules .rule:first-child { border-top: 0; padding-top: 4px; }
+.vtext + .rules .rule:first-child, .checklist + .rules .rule:first-child, .timeline ~ .rules .rule:first-child { border-top: 1px solid var(--line); padding-top: 11px; }
+.rule .fig { font: 500 14px var(--mono); color: var(--ink); }
+.srclink {
+  flex: none; display: inline-flex; align-items: center; padding: 2px 9px; margin-top: 1px;
+  font: 13px var(--mono); color: var(--ink-dim) !important; text-decoration: none;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: var(--hover); white-space: nowrap;
+}
+.srclink:hover { color: var(--ink) !important; border-color: var(--ink-mute); }
+
+.checklist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0 0 14px; padding: 0; list-style: none; }
+.checklist li {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 14px; font-weight: 500; color: var(--ink);
+  background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
+}
+.checklist .ico { flex: none; color: var(--accent); }
+
+.timeline {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 14px; padding: 14px 0; list-style: none;
+  background: var(--hover); border: 1px solid var(--line); border-radius: 8px;
+}
+.timeline li { display: flex; flex-direction: column; gap: 3px; padding: 0 14px; border-left: 1px solid var(--line-strong); }
+.timeline li:first-child { border-left: 0; }
+.timeline strong { font-size: 14px; font-weight: 400; color: var(--ink); }
+.timeline li.last strong { color: var(--accent); }
+.timeline span { font-size: 14px; color: var(--ink-dim); }
+
+@media (max-width: 900px) {
+  .visaform { grid-template-columns: 1fr 1fr; }
+  .visacards { grid-template-columns: 1fr; }
+  .vcard.half { grid-column: 1 / -1; }
+  .checklist, .timeline { grid-template-columns: 1fr 1fr; }
+  .timeline { row-gap: 14px; }
+  .timeline li:nth-child(3) { border-left: 0; }
+}
+@media (max-width: 640px) {
+  .visahead { flex-direction: column; }
+  .visaform, .checklist { grid-template-columns: 1fr; }
+  .rule { flex-direction: column; gap: 6px; }
 }

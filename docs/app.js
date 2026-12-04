@@ -3472,23 +3472,81 @@ function visaStage() {
   return PROFILE.f1Stage || "student";
 }
 
+/* The numbers a rule turns on (90 days, 24 months, $100,000), set in mono so
+   they can be found at a glance. */
+function withFigures(text) {
+  const f = document.createDocumentFragment();
+  text.split(/(\$[\d,]+|\b\d+ (?:days|months|hours)\b)/).forEach((part, i) => {
+    f.appendChild(i % 2 ? el("strong", "fig", part) : document.createTextNode(part));
+  });
+  return f;
+}
+
 function ruleNote(key) {
   const r = VISA_RULES.rules[key];
   const p = el("p", "rule");
-  p.appendChild(document.createTextNode(r.text + " "));
-  const a = el("a", null, "Source");
+  const t = el("span");
+  t.appendChild(withFigures(r.text));
+  p.appendChild(t);
+  const a = el("a", "srclink", "Source ↗");
   a.href = r.source; a.target = "_blank"; a.rel = "noopener";
+  a.setAttribute("aria-label", "Source: " + new URL(r.source).hostname);
   p.appendChild(a);
   return p;
 }
 
-function visaCard(title, headline, tone, keys, extra) {
-  const c = el("section", "vcard" + (tone ? " " + tone : ""));
-  c.appendChild(el("h3", null, title));
+/* opts.size: "half" pairs with the next half card, "full" spans the row.
+   opts.aside: a node for the right of the title row. */
+function visaCard(title, headline, tone, keys, extra, opts = {}) {
+  const c = el("section", "vcard " + (opts.size || "full") + (tone ? " " + tone : ""));
+  const top = el("div", "vtop");
+  top.appendChild(el("h3", null, title));
+  if (opts.aside) top.appendChild(opts.aside);
+  c.appendChild(top);
   if (headline) c.appendChild(el("p", "vhead", headline));
-  (extra || []).forEach((n) => c.appendChild(typeof n === "string" ? el("p", null, n) : n));
-  (keys || []).forEach((k) => c.appendChild(ruleNote(k)));
+  (extra || []).forEach((n) => c.appendChild(typeof n === "string" ? el("p", "vtext", n) : n));
+  if (keys && keys.length) {
+    const rules = el("div", "rules");
+    keys.forEach((k) => rules.appendChild(ruleNote(k)));
+    c.appendChild(rules);
+  }
   return c;
+}
+
+const CHECK_ICON = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 8.2l1.7 1.7 3.2-3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function meterNode(used, limit) {
+  const meter = el("div", "meter"), bar = el("span");
+  bar.style.width = used == null ? "0%" : Math.min(100, Math.round(100 * used / limit)) + "%";
+  meter.appendChild(bar);
+  meter.setAttribute("role", "img");
+  meter.setAttribute("aria-label", used == null ? "No days counted yet" : used + " of " + limit + " days used");
+  return meter;
+}
+
+/* Short dates for the H-1B timeline: "Mar 1–31, 2027", "By Mar 31", "Apr 1". */
+const md = (d, year) => new Date(JobVisa.parse(d)).toLocaleDateString("en-US",
+  { timeZone: "UTC", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+function shortRange(a, b) {
+  const [ya, ma] = a.split("-"), [yb, mb] = b.split("-");
+  if (ya === yb && ma === mb) return md(a) + "–" + Number(b.split("-")[2]) + ", " + ya;
+  return md(a) + " – " + md(b, true);
+}
+function h1bTimeline(s) {
+  const steps = [
+    [shortRange(s.registrationOpens, s.registrationCloses), "Registration" + (s.estimated ? " (expected)" : "")],
+    ["By " + md(s.selectionBy), "Selection"],
+    [md(s.petitionsOpen), "Petitions open"],
+    [md(s.start, true), "Work starts"],
+  ];
+  const ol = el("ol", "timeline");
+  steps.forEach(([d, label], i) => {
+    const li = el("li", i === 3 ? "last" : null);
+    li.appendChild(el("strong", "mono", d));
+    li.appendChild(el("span", null, label));
+    ol.appendChild(li);
+  });
+  return ol;
 }
 
 function visaPlan(on) {
@@ -3499,14 +3557,14 @@ function visaPlan(on) {
   // Once OPT has started, when to apply for it is history.
   if (stage === "student" || (stage === "opt" && !V.optStart)) {
     const w = JobVisa.optWindow(R, V.programEnd, V.optDso, on);
-    if (!w) cards.push(visaCard("When to apply for OPT", "Enter your program end date to see your window.", "", ["opt_apply_before_days", "opt_apply_after_days"]));
+    if (!w) cards.push(visaCard("When to apply for OPT", "Enter your program end date to see your window.", "", ["opt_apply_before_days", "opt_apply_after_days"], [], { size: "half" }));
     else {
       const head = w.state === "upcoming" ? "Your window opens " + longDate(w.opens) + ", " + inDays(w.days) + "."
         : w.state === "open" ? "Your window is open. Apply by " + longDate(w.closes) + " (" + inDays(w.days) + ")."
         : "Your window closed on " + longDate(w.closes) + ".";
       const extra = ["Ask for a start date no later than " + longDate(w.latestStart) + "."];
       if (w.dsoLimit) extra.unshift("Your DSO recommended you, so USCIS must receive the application by " + longDate(w.dsoLimit) + ".");
-      cards.push(visaCard("When to apply for OPT", head, w.state === "open" ? "now" : w.state === "closed" ? "late" : "", ["opt_apply_before_days", "opt_apply_after_days", "opt_dso_file_within_days"], extra));
+      cards.push(visaCard("When to apply for OPT", head, w.state === "open" ? "now" : w.state === "closed" ? "late" : "", ["opt_apply_before_days", "opt_apply_after_days", "opt_dso_file_within_days"], extra, { size: "half" }));
       ev(w.opens, "OPT application window opens", "Post-completion OPT, Form I-765");
       ev(w.closes, "Last day to file for OPT", "USCIS must receive Form I-765 by today");
     }
@@ -3514,25 +3572,26 @@ function visaPlan(on) {
   if (stage === "student") {
     cards.push(visaCard("Internships while you study",
       "Paid internships and co-ops during your program usually need CPT, which your school's DSO authorizes. Ask them before you accept an offer.", "", [],
-      [jumpToKinds()]));
+      [jumpToKinds()], { size: "half" }));
   }
 
   if (stage === "opt" || stage === "stem_opt") {
     const stem = stage === "stem_opt";
     const authEnd = stem ? V.stemEnd : V.optEnd;
     const u = JobVisa.unemployment(R, V.optStart, authEnd, V.jobs, stem, on);
-    if (!u) cards.push(visaCard("Days without a job", "Enter your OPT start date to count them.", "", [stem ? "unemployment_stem_days" : "unemployment_opt_days"]));
+    const limit = VISA_RULES.rules[stem ? "unemployment_stem_days" : "unemployment_opt_days"].value;
+    const count = (used) => el("span", "vcount mono", (used == null ? "–" : used) + " / " + limit + " days used");
+    if (!u) cards.push(visaCard("Days without a job", "Enter your OPT start date to count them.", "", [stem ? "unemployment_stem_days" : "unemployment_opt_days"],
+      [meterNode(null, limit)], { size: "half", aside: count(null) }));
     else {
       const head = u.over ? u.used + " days used: over the " + u.limit + "-day limit. Talk to your DSO now."
         : u.used + " of " + u.limit + " days used. " + u.left + " left.";
       const extra = [u.employedToday ? "You have a job logged for today, so the count is paused."
         : u.runsOutOn ? "Without a job, your last allowed day is " + longDate(u.runsOutOn) + "."
         : u.lastsToEnd ? "Your days left last past the end of this OPT period." : ""].filter(Boolean);
-      const meter = el("div", "meter"); const bar = el("span");
-      bar.style.width = Math.min(100, Math.round(100 * u.used / u.limit)) + "%"; meter.appendChild(bar);
-      meter.setAttribute("role", "img"); meter.setAttribute("aria-label", u.used + " of " + u.limit + " days used");
-      extra.unshift(meter);
-      cards.push(visaCard("Days without a job", head, u.over ? "late" : u.left <= 30 ? "now" : "", [stem ? "unemployment_stem_days" : "unemployment_opt_days", "employment_min_hours"], extra));
+      extra.unshift(meterNode(u.used, u.limit));
+      cards.push(visaCard("Days without a job", head, u.over ? "late" : u.left <= 30 ? "warn" : "", [stem ? "unemployment_stem_days" : "unemployment_opt_days", "employment_min_hours"], extra,
+        { size: "half", aside: count(u.used) }));
       if (!u.employedToday && u.runsOutOn && !u.over) ev(u.runsOutOn, "Last allowed day without a job (OPT)", u.left + " unemployment days left as of " + on);
     }
   }
@@ -3540,7 +3599,10 @@ function visaPlan(on) {
   if (stage === "opt") {
     const w = JobVisa.stemWindow(R, V.optEnd, V.stemDso, on);
     const check = el("ul", "checklist");
-    R.rules.stem_requirements.value.forEach((t) => check.appendChild(el("li", null, t)));
+    R.rules.stem_requirements.value.forEach((t) => {
+      const li = el("li"); li.innerHTML = CHECK_ICON; li.appendChild(el("span", null, t)); check.appendChild(li);
+    });
+    check.setAttribute("aria-label", "What the extension requires");
     if (!w) cards.push(visaCard("STEM OPT extension", "Enter your OPT end date to see when to apply.", "", ["stem_apply_before_days", "stem_requirements"], [check]));
     else {
       const head = w.state === "upcoming" ? "You can apply from " + longDate(w.opens) + ", " + inDays(w.days) + "."
@@ -3557,11 +3619,9 @@ function visaPlan(on) {
   const s = JobVisa.h1bSeason(R, on);
   const authEnd = stage === "stem_opt" ? V.stemEnd : stage === "opt" ? V.optEnd : "";
   const extra = [
-    (s.estimated ? "Expected dates, as USCIS has not announced them yet. " : "")
-      + "Registration: " + longDate(s.registrationOpens) + " to " + longDate(s.registrationCloses)
-      + ". Your employer registers, not you.",
-    "Selections by " + longDate(s.selectionBy) + ". Petitions from " + longDate(s.petitionsOpen)
-      + "; work starts " + longDate(s.start) + ".",
+    h1bTimeline(s),
+    (s.estimated ? "Expected dates: USCIS has not announced this year's yet. " : "")
+      + "Your employer registers, not you.",
   ];
   const gap = JobVisa.capGap(s, authEnd);
   if (gap === "capgap") extra.push("Your work authorization ends before " + longDate(s.start) + ". If you are selected and your employer files while it is still valid, the cap-gap keeps you working until then.");
@@ -3575,7 +3635,7 @@ function visaPlan(on) {
 
   if (authEnd) {
     const g = JobVisa.graceEnd(R, authEnd);
-    cards.push(visaCard("If your work authorization ends", "Your grace period would run until " + longDate(g) + ".", "", ["grace_days"]));
+    cards.push(visaCard("If your work authorization ends", "Your grace period would run until " + longDate(g) + ".", "", ["grace_days"], [], { size: "half" }));
     ev(authEnd, (stage === "stem_opt" ? "STEM OPT" : "OPT") + " work authorization ends", "");
     ev(g, "60-day grace period ends", "");
   }
@@ -3597,13 +3657,19 @@ function renderVisa() {
   const box = $("#visacards");
   box.textContent = "";
   if (!VISA_RULES) { box.appendChild(el("p", "note", "Could not load the visa rules. Try reloading the page.")); return; }
-  $("#visareviewed").textContent = "Rules last checked " + longDate(VISA_RULES.reviewed) + ".";
+  $("#visareviewed").textContent = "· Rules checked " + longDate(VISA_RULES.reviewed) + ".";
   const stage = visaStage();
   document.querySelectorAll("#visaform [data-for]").forEach((n) => { n.hidden = !n.dataset.for.split(" ").includes(stage); });
   $("#visaform").hidden = stage === "other";
   VISA_FIELDS.forEach((k) => { const i = $("#v-" + k); if (i && i !== document.activeElement) i.value = VISA[k] || ""; });
   renderVisaJobs();
   const { cards, events } = visaPlan(JobVisa.today());
+  // A half card with no half card beside it takes the whole row.
+  for (let i = 0; i < cards.length; i++) {
+    if (!cards[i].classList.contains("half")) continue;
+    if (cards[i + 1] && cards[i + 1].classList.contains("half")) { i++; continue; }
+    cards[i].classList.replace("half", "full");
+  }
   cards.forEach((c) => box.appendChild(c));
   $("#visaics").disabled = !events.length;
   $("#visaics").onclick = () => {
@@ -3628,6 +3694,7 @@ function renderVisaJobs() {
     row.appendChild(mk("start", "From"));
     row.appendChild(mk("end", "To"));
     const rm = el("button", "linkbtn", "Remove"); rm.type = "button";
+    rm.setAttribute("aria-label", "Remove job " + (i + 1));
     rm.addEventListener("click", () => { VISA.jobs.splice(i, 1); JobVisa.save(localStorage, VISA); renderVisa(); });
     row.appendChild(rm);
     box.appendChild(row);
