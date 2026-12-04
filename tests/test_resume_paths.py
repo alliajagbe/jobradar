@@ -28,19 +28,36 @@ def test_a_path_inside_the_repo_is_refused(monkeypatch):
     assert "inside the public repository" in str(exc.value)
 
 
+def _private_contact_details() -> list[str]:
+    """The owner's phone and email, read from their private resume file outside
+    the repository. Nothing personal is written here: a test that spells out
+    what it guards against publishes it."""
+    try:
+        import yaml
+        master = resolve("resume/master.yaml")
+        identity = (yaml.safe_load(master.read_text()) or {}).get("identity") or {}
+    except (OSError, ResumeError, ImportError):
+        return []
+    return [v for v in (identity.get("phone"), identity.get("email")) if isinstance(v, str) and v.strip()]
+
+
 def test_no_tracked_file_contains_personal_contact_details():
-    """Belt and braces: grep what git actually tracks."""
+    """Belt and braces: grep what git actually tracks for the contact details in
+    the private resume file. Skips where there is none, as on a runner."""
+    details = _private_contact_details()
+    if not details:
+        pytest.skip("no private resume file on this machine")
     tracked = subprocess.run(["git", "ls-files"], cwd=config.ROOT,
                              capture_output=True, text=True).stdout.split()
-    # Assembled from fragments so this file does not contain the literals it
-    # searches for. Spelled out, the test fails on itself the moment it is
-    # committed, which is a confusing way to learn the check works.
-    digits = "555" + "010" + "0100"
-    handle = "you" + "@"
-    pattern = re.compile("|".join([
-        r"\D".join(digits[i:i + 3] for i in range(0, 9, 3)) + r"\D?",
-        re.escape(handle),
-    ]))
+    parts = []
+    for d in details:
+        digits = re.sub(r"\D", "", d)
+        if "@" not in d and len(digits) >= 7:
+            # Any punctuation between the digits: 555-010-0100, (555) 010 0100.
+            parts.append(r"\D{0,2}".join(re.escape(c) for c in digits[-10:]))
+        else:
+            parts.append(re.escape(d.split("@")[0]) + r"\s?@")
+    pattern = re.compile("|".join(parts), re.I)
     offenders = []
     for name in tracked:
         path = config.ROOT / name

@@ -6,8 +6,9 @@
 # tectonic and latexmk are all absent, /Library/TeX/texbin is empty) and no
 # HTML-to-PDF binary (wkhtmltopdf, weasyprint, libreoffice). Chromium is the
 # only renderer available. It is also the one whose text layer must be checked:
-# twenty already-submitted resumes built this way extract their email as
-# "first la st@example.com", which no ATS email regex matches. See
+# twenty already-submitted resumes built this way extracted their email with a
+# space in the middle ("first la st@example.com"), which no ATS email regex
+# matches. See
 # jobradar/resume/cli.py::_ats_checks.
 playwright==1.62.0
 fonttools

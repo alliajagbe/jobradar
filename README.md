@@ -127,6 +127,10 @@ all it takes to fix it.
 
 Want to help build it? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## License
+
+MIT; see [LICENSE](LICENSE). The fonts keep their own license, below.
+
 ## Credits
 
 Sponsorship history: US Department of Labor, Office of Foreign Labor
