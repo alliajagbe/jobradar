@@ -8,8 +8,8 @@ name: Discover boards
 # The default was 300, which is 0.5% of the 64,168 employers on file, and the
 # cut-off was doing real damage: Tower Research Capital ranks 1246th by analyst
 # sponsorships, has an ordinary Greenhouse board, and its correct slug is the
-# FIRST candidate generated for it. It was invisible until the owner asked about the
-# company by name. A probe costs about 0.8s and is cached forever, so reaching
+# FIRST candidate generated for it. It was invisible until someone asked about
+# the company by name. A probe costs about 0.8s and is cached forever, so reaching
 # further is bounded work that only has to happen once per employer.
 on:
   workflow_dispatch:

@@ -1,12 +1,14 @@
 name: Refresh jobs
 
-# Manual only, by choice. To have results waiting in the morning, uncomment the
-# schedule block. Note that GitHub disables scheduled workflows after 60 days of
-# repository inactivity, so a cron version needs an occasional commit to stay alive.
+# Daily, so the page has the morning's postings waiting, and on demand from the
+# Actions tab. GitHub disables a schedule after 60 days without repository
+# activity; the commit each run makes when postings change is that activity, so
+# it only lapses if nothing changes for two months. Re-enable it from the
+# Actions tab if it ever does.
 on:
   workflow_dispatch:
-  # schedule:
-  #   - cron: "0 12 * * *"   # 08:00 America/New_York
+  schedule:
+    - cron: "0 12 * * *"   # 07:00 US Eastern in winter, 08:00 in summer
 
 permissions:
   contents: write
