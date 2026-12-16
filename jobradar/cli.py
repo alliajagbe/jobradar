@@ -46,10 +46,12 @@ def cmd_refresh(args: argparse.Namespace) -> int:
     _log(f"postings    {report.postings_seen} seen, {report.new} new")
     _log(f"kept        {report.kept}")
     _log(f"closed      {report.closed}")
+    _log(f"pruned      {report.pruned}")
     if report.dropped:
         parts = ", ".join(f"{k} {v}" for k, v in sorted(report.dropped.items()))
         _log(f"filtered    {parts}")
     _log(f"published   {total} cards, {open_} open")
+    _log("store       " + ", ".join(f"{name} {size / 1e6:.1f}MB" for name, size in store.sizes()))
     for error in report.errors:
         _log(f"  ! {error}")
     return 0

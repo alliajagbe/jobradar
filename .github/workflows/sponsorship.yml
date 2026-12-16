@@ -33,11 +33,17 @@ jobs:
         run: python -m jobradar sponsorship --years ${{ inputs.years }}
       - name: Rescore with the new signal
         run: python -m jobradar -v refresh
+      - name: Check file sizes
+        # GitHub warns above 50MB and refuses above 100MB. A warning here, in
+        # this step, is far easier to act on than a refused push.
+        run: |
+          find data docs/data -type f -size +50M -exec sh -c \
+            'echo "::warning file=$1::$1 is $(du -m "$1" | cut -f1)MB; GitHub refuses files over 100MB."' _ {} \;
       - name: Commit
         run: |
           git config user.name  "jobradar"
           git config user.email "noreply@github.com"
-          git add data docs/data
+          git add -A data docs/data
           if git diff --staged --quiet; then
             echo "No change."
             exit 0
@@ -46,10 +52,18 @@ jobs:
           # A push landing during this run rebases cleanly onto it. Without the
           # retry the run's work is simply lost, which for the sponsorship job
           # is a 250MB download and twenty minutes of parsing.
+          # Only a lost race is worth retrying. A rejection by GitHub itself (a
+          # file over 100MB, say) fails the same way every time, and retrying it
+          # only hid the real error under three identical ones.
           for attempt in 1 2 3; do
-            if git push; then
+            if git push 2> "$RUNNER_TEMP/push.log"; then
               echo "pushed on attempt $attempt"
               exit 0
+            fi
+            cat "$RUNNER_TEMP/push.log"
+            if grep -qE "GH001|pre-receive hook declined|exceeds GitHub's file size limit" "$RUNNER_TEMP/push.log"; then
+              echo "::error::GitHub refused this commit (see above). Retrying cannot fix it."
+              exit 1
             fi
             echo "push rejected, rebasing onto origin/main"
             git pull --rebase --autostash origin main || exit 1

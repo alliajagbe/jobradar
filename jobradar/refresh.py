@@ -39,6 +39,7 @@ class RunReport:
     kept: int = 0
     new: int = 0
     closed: int = 0
+    pruned: int = 0
     dropped: dict[str, int] = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -182,6 +183,7 @@ def run(
             report.kept += 1
 
     report.closed = close_missing(merged, fetched, healthy, sources, today=today)
+    report.pruned = store.prune(merged, today=today)
     http.close()
     return list(merged.values()), report
 

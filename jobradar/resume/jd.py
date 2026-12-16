@@ -1,6 +1,6 @@
 """Getting the full job description back.
 
-jobs.jsonl stores a 400-character snippet, which is enough to rank a posting and
+The job store keeps a 400-character snippet, which is enough to rank a posting and
 nowhere near enough to tailor against: the real descriptions run 6,000 to 8,000
 characters. So the text is refetched on demand from the board it came from.
 
@@ -37,7 +37,7 @@ def slug_for(job: dict) -> str:
 
 
 def find_jobs(query: str, *, limit: int = 8) -> list[dict]:
-    """Fuzzy-match jobs.jsonl. The primary way a job is named in practice."""
+    """Fuzzy-match the job store. The primary way a job is named in practice."""
     from rapidfuzz import fuzz
     jobs = list(store.load().values())
     q = query.lower()
@@ -79,7 +79,7 @@ def job_by_id(job_id: str) -> dict:
     for job in jobs.values():
         if job.get("url") == job_id:
             return job
-    raise ResumeError(f"no job with id or url {job_id!r} in data/jobs.jsonl")
+    raise ResumeError(f"no job with id or url {job_id!r} in the job store (data/jobs/)")
 
 
 def fetch_description(job: dict, *, refetch: bool = False,

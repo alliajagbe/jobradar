@@ -153,7 +153,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
     if args.find:
         matches = jd_mod.find_jobs(args.find, limit=6)
         if not matches:
-            _log("no match in data/jobs.jsonl")
+            _log("no match in the job store (data/jobs/)")
             return 1
         job = matches[0]
         if len(matches) > 1:
@@ -184,7 +184,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
 
 
 def _job_from_posting(posting) -> dict:
-    """A jobs.jsonl-shaped record for a posting that was never crawled.
+    """A job-store-shaped record for a posting that was never crawled.
 
     Scored and sponsorship-matched the same way a crawled posting is, so a link
     pasted by hand carries the same signals as one the crawler found. There is
@@ -546,7 +546,7 @@ def add_parser(sub) -> None:
 
     b = inner.add_parser("brief", help="gather the JD and gap analysis for one job")
     g = b.add_mutually_exclusive_group(required=True)
-    g.add_argument("--id", help="exact job id or url from data/jobs.jsonl")
+    g.add_argument("--id", help="exact job id or url from the job store (data/jobs/)")
     g.add_argument("--find", help='fuzzy match, e.g. "intel data analyst"')
     g.add_argument("--url", help="a job posting link, from any site")
     b.add_argument("--slug", help="override the output slug")

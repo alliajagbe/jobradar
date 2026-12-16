@@ -35,7 +35,19 @@ SKILLS_CSV = SEEDS_DIR / "skills.csv"
 ALIASES_CSV = SEEDS_DIR / "aliases.csv"
 PROFILE_YAML = PROFILE_DIR / "profile.yaml"
 
+# The job store, one JSONL file per source. A single file reached 127MB once the
+# search widened to every STEM field, and GitHub refuses any file over 100MB, so
+# every scheduled refresh failed at the push.
+JOBS_DIR = DATA_DIR / "jobs"
+# The single file the store used to be. Read once as a migration, then removed.
 JOBS_JSONL = DATA_DIR / "jobs.jsonl"
+# A refresh refuses to write a shard larger than this, so an oversized store fails
+# in its own step and names the file, not forty minutes later at the push.
+STORE_MAX_BYTES = 80 * 1024 * 1024
+# Records the page can never show again are pruned. A filtered posting the board
+# no longer lists, and a closed one older than anything publish shows.
+PRUNE_DROPPED_DAYS = 30
+PRUNE_CLOSED_DAYS = 60
 PROBES_CSV = DATA_DIR / "probes.csv"
 CC_TOKENS_CSV = DATA_DIR / "cc_tokens.csv"
 SPONSORS_CSV_GZ = DATA_DIR / "sponsors.csv.gz"
@@ -46,8 +58,9 @@ PUBLISH_META_JSON = DOCS_DATA_DIR / "meta.json"
 # One file per field, so a reader downloads only the fields they chose.
 PUBLISH_FIELDS_DIR = DOCS_DATA_DIR / "jobs"
 # An open posting older than this is left out of the page files (it stays in
-# data/jobs.jsonl). Early applications are the point; a month-old posting has
-# usually been seen by everyone, and keeping it multiplies the download.
+# the job store in data/jobs/). Early applications are the point; a month-old
+# posting has usually been seen by everyone, and keeping it multiplies the
+# download.
 PUBLISH_MAX_AGE_DAYS = 30
 # What docs/data/jobs.json carries until the page asks the reader for fields:
 # the field the published page has always shown.

@@ -85,7 +85,7 @@ Actions tab -> "Run workflow"
 python -m jobradar refresh          (on GitHub's runner)
   pulls every board in seeds/
   filters, scores, matches sponsorship
-  writes data/jobs.jsonl  +  docs/data/jobs.json
+  writes data/jobs/*.jsonl  +  docs/data/
   commits if anything changed
       |
       v
