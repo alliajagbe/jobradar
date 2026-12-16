@@ -1,9 +1,9 @@
 {
- "updated_at": "2026-10-07T14:27:57Z",
- "total": 10732,
- "open": 1757,
- "dropped": 7010,
- "closed": 1965,
+ "updated_at": "2026-12-16T22:28:35Z",
+ "total": 10886,
+ "open": 3082,
+ "dropped": 7804,
+ "closed": 0,
  "actions_url": "https://github.com/alliajagbe/jobradar/actions/workflows/refresh.yml",
  "sources": [
   "ashby",
@@ -13,38 +13,88 @@
   "workday"
  ],
  "has_sponsorship_data": true,
+ "max_age_days": 30,
+ "skill_saturation": 18.0,
+ "fields": [
+  {
+   "id": "ml",
+   "label": "Machine learning & AI",
+   "open": 170
+  },
+  {
+   "id": "quant",
+   "label": "Quant & finance",
+   "open": 76
+  },
+  {
+   "id": "security_it",
+   "label": "IT, networks & security",
+   "open": 324
+  },
+  {
+   "id": "hardware",
+   "label": "Electrical, computer & hardware",
+   "open": 239
+  },
+  {
+   "id": "software",
+   "label": "Software engineering",
+   "open": 783
+  },
+  {
+   "id": "data",
+   "label": "Data & analytics",
+   "open": 364
+  },
+  {
+   "id": "science",
+   "label": "Science & research",
+   "open": 347
+  },
+  {
+   "id": "product",
+   "label": "Product & design",
+   "open": 92
+  },
+  {
+   "id": "engineering",
+   "label": "Mechanical, civil & industrial",
+   "open": 687
+  }
+ ],
  "run": {
-  "boards_ok": 3120,
-  "boards_failed": 18,
-  "postings_seen": 10527,
-  "new": 256,
-  "closed": 315,
+  "boards_ok": 3012,
+  "boards_failed": 126,
+  "postings_seen": 48733,
+  "new": 44951,
+  "closed": 6920,
   "dropped_by_reason": {
-   "location": 3060,
-   "seniority": 4917,
-   "experience": 135,
-   "text": 467,
-   "excluded": 63
+   "location": 11966,
+   "seniority": 21434,
+   "experience": 1228,
+   "excluded": 208
   },
   "errors": [
+   "ashby/cursor: GET https://api.ashbyhq.com/posting-api/job-board/cursor -> 404",
+   "workday/nvidia: POST https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs failed after 4 attempts: POST https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs -> 429",
+   "ashby/cedar: GET https://api.ashbyhq.com/posting-api/job-board/cedar -> 404",
    "greenhouse/amplitude: GET https://boards-api.greenhouse.io/v1/boards/amplitude/jobs -> 404",
+   "greenhouse/classpass: GET https://boards-api.greenhouse.io/v1/boards/classpass/jobs -> 404",
    "greenhouse/hightouch: GET https://boards-api.greenhouse.io/v1/boards/hightouch/jobs -> 404",
    "greenhouse/instabase: GET https://boards-api.greenhouse.io/v1/boards/instabase/jobs -> 404",
-   "greenhouse/buyersedgeplatformrecruiting: GET https://boards-api.greenhouse.io/v1/boards/buyersedgeplatformrecruiting/jobs -> 404",
-   "greenhouse/clarityai: GET https://boards-api.greenhouse.io/v1/boards/clarityai/jobs -> 404",
-   "greenhouse/forgeglobal: GET https://boards-api.greenhouse.io/v1/boards/forgeglobal/jobs -> 404",
-   "ashby/Hiive: GET https://api.ashbyhq.com/posting-api/job-board/Hiive -> 404",
-   "greenhouse/hubspotjobs: GET https://boards-api.greenhouse.io/v1/boards/hubspotjobs/jobs -> 404",
-   "greenhouse/interval: GET https://boards-api.greenhouse.io/v1/boards/interval/jobs -> 404",
-   "greenhouse/janeasystems: GET https://boards-api.greenhouse.io/v1/boards/janeasystems/jobs -> 404",
-   "greenhouse/liveviewtechnologiesinc: GET https://boards-api.greenhouse.io/v1/boards/liveviewtechnologiesinc/jobs -> 404",
-   "greenhouse/persefoniaiinc: GET https://boards-api.greenhouse.io/v1/boards/persefoniaiinc/jobs -> 404",
-   "greenhouse/springhealth66: GET https://boards-api.greenhouse.io/v1/boards/springhealth66/jobs -> 404",
-   "greenhouse/toogoodtogo: GET https://boards-api.greenhouse.io/v1/boards/toogoodtogo/jobs -> 404",
-   "greenhouse/wayve: GET https://boards-api.greenhouse.io/v1/boards/wayve/jobs -> 404",
-   "ashby/hiive: GET https://api.ashbyhq.com/posting-api/job-board/hiive -> 404",
-   "greenhouse/ibanfirst: GET https://boards-api.greenhouse.io/v1/boards/ibanfirst/jobs -> 404",
-   "lever/trustyou: GET https://api.lever.co/v0/postings/trustyou -> 404"
+   "greenhouse/iterable: GET https://boards-api.greenhouse.io/v1/boards/iterable/jobs -> 404",
+   "greenhouse/mindbody: GET https://boards-api.greenhouse.io/v1/boards/mindbody/jobs -> 404",
+   "greenhouse/udemy: GET https://boards-api.greenhouse.io/v1/boards/udemy/jobs -> 404",
+   "lever/fresha: GET https://api.lever.co/v0/postings/fresha -> 404",
+   "workday/target: POST https://target.wd5.myworkdayjobs.com/wday/cxs/target/TargetCareers/jobs failed after 4 attempts: POST https://target.wd5.myworkdayjobs.com/wday/cxs/target/TargetCareers/jobs -> 429",
+   "workday/cisco: POST https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs failed after 4 attempts: POST https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs -> 429",
+   "workday/mastercard: POST https://mastercard.wd1.myworkdayjobs.com/wday/cxs/mastercard/Campus/jobs failed after 4 attempts: POST https://mastercard.wd1.myworkdayjobs.com/wday/cxs/mastercard/Campus/jobs -> 429",
+   "workday/paypal: POST https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs failed after 4 attempts: POST https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs -> 429",
+   "workday/pwc: POST https://pwc.wd3.myworkdayjobs.com/wday/cxs/pwc/Global_Experienced_Careers/jobs failed after 4 attempts: POST https://pwc.wd3.myworkdayjobs.com/wday/cxs/pwc/Global_Experienced_Careers/jobs -> 429",
+   "workday/vanguard: POST https://vanguard.wd5.myworkdayjobs.com/wday/cxs/vanguard/Vanguard_External/jobs failed after 4 attempts: POST https://vanguard.wd5.myworkdayjobs.com/wday/cxs/vanguard/Vanguard_External/jobs -> 429",
+   "workday/allstate: POST https://allstate.wd5.myworkdayjobs.com/wday/cxs/allstate/Allstate_Careers/jobs failed after 4 attempts: POST https://allstate.wd5.myworkdayjobs.com/wday/cxs/allstate/Allstate_Careers/jobs -> 429",
+   "workday/travelers: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs failed after 4 attempts: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs -> 429",
+   "workday/geico: POST https://geico.wd1.myworkdayjobs.com/wday/cxs/geico/External/jobs failed after 4 attempts: POST https://geico.wd1.myworkdayjobs.com/wday/cxs/geico/External/jobs -> 429"
   ]
  }
 }
