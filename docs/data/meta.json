@@ -1,9 +1,9 @@
 {
- "updated_at": "2026-12-21T21:36:52Z",
- "total": 10643,
- "open": 2800,
- "dropped": 7099,
- "closed": 744,
+ "updated_at": "2026-12-22T19:39:39Z",
+ "total": 11010,
+ "open": 2851,
+ "dropped": 7237,
+ "closed": 922,
  "actions_url": "https://github.com/alliajagbe/jobradar/actions/workflows/refresh.yml",
  "sources": [
   "ashby",
@@ -19,27 +19,27 @@
   {
    "id": "ml",
    "label": "Machine learning & AI",
-   "open": 157
+   "open": 156
   },
   {
    "id": "quant",
    "label": "Quant & finance",
-   "open": 70
+   "open": 71
   },
   {
    "id": "security_it",
    "label": "IT, networks & security",
-   "open": 312
+   "open": 326
   },
   {
    "id": "hardware",
    "label": "Electrical, computer & hardware",
-   "open": 204
+   "open": 215
   },
   {
    "id": "software",
    "label": "Software engineering",
-   "open": 732
+   "open": 751
   },
   {
    "id": "data",
@@ -49,30 +49,30 @@
   {
    "id": "science",
    "label": "Science & research",
-   "open": 299
+   "open": 297
   },
   {
    "id": "product",
    "label": "Product & design",
-   "open": 82
+   "open": 80
   },
   {
    "id": "engineering",
    "label": "Mechanical, civil & industrial",
-   "open": 604
+   "open": 615
   }
  ],
  "run": {
-  "boards_ok": 3006,
-  "boards_failed": 132,
-  "postings_seen": 48158,
-  "new": 617,
-  "closed": 831,
+  "boards_ok": 3005,
+  "boards_failed": 133,
+  "postings_seen": 48130,
+  "new": 684,
+  "closed": 734,
   "dropped_by_reason": {
-   "location": 11872,
-   "seniority": 21131,
-   "experience": 1233,
-   "excluded": 207
+   "location": 11866,
+   "seniority": 21125,
+   "experience": 1226,
+   "excluded": 206
   },
   "errors": [
    "ashby/cursor: GET https://api.ashbyhq.com/posting-api/job-board/cursor -> 404",
