@@ -1,9 +1,9 @@
 {
- "updated_at": "2026-12-27T18:37:47Z",
- "total": 10315,
- "open": 2617,
- "dropped": 6544,
- "closed": 1154,
+ "updated_at": "2026-12-28T22:52:40Z",
+ "total": 10343,
+ "open": 2623,
+ "dropped": 6450,
+ "closed": 1270,
  "actions_url": "https://github.com/alliajagbe/jobradar/actions/workflows/refresh.yml",
  "sources": [
   "ashby",
@@ -19,7 +19,7 @@
   {
    "id": "ml",
    "label": "Machine learning & AI",
-   "open": 150
+   "open": 148
   },
   {
    "id": "quant",
@@ -29,49 +29,49 @@
   {
    "id": "security_it",
    "label": "IT, networks & security",
-   "open": 298
+   "open": 296
   },
   {
    "id": "hardware",
    "label": "Electrical, computer & hardware",
-   "open": 199
+   "open": 205
   },
   {
    "id": "software",
    "label": "Software engineering",
-   "open": 667
+   "open": 665
   },
   {
    "id": "data",
    "label": "Data & analytics",
-   "open": 319
+   "open": 313
   },
   {
    "id": "science",
    "label": "Science & research",
-   "open": 282
+   "open": 287
   },
   {
    "id": "product",
    "label": "Product & design",
-   "open": 72
+   "open": 71
   },
   {
    "id": "engineering",
    "label": "Mechanical, civil & industrial",
-   "open": 564
+   "open": 572
   }
  ],
  "run": {
   "boards_ok": 2999,
   "boards_failed": 139,
-  "postings_seen": 47878,
-  "new": 51,
-  "closed": 81,
+  "postings_seen": 47424,
+  "new": 315,
+  "closed": 783,
   "dropped_by_reason": {
-   "location": 11701,
-   "seniority": 21077,
-   "experience": 1233,
+   "location": 11496,
+   "seniority": 20883,
+   "experience": 1231,
    "excluded": 207
   },
   "errors": [
