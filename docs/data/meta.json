@@ -1,9 +1,9 @@
 {
- "updated_at": "2026-12-28T22:52:40Z",
- "total": 10343,
- "open": 2623,
- "dropped": 6450,
- "closed": 1270,
+ "updated_at": "2026-12-29T20:29:10Z",
+ "total": 10883,
+ "open": 2708,
+ "dropped": 6794,
+ "closed": 1381,
  "actions_url": "https://github.com/alliajagbe/jobradar/actions/workflows/refresh.yml",
  "sources": [
   "ashby",
@@ -19,32 +19,32 @@
   {
    "id": "ml",
    "label": "Machine learning & AI",
-   "open": 148
+   "open": 150
   },
   {
    "id": "quant",
    "label": "Quant & finance",
-   "open": 66
+   "open": 68
   },
   {
    "id": "security_it",
    "label": "IT, networks & security",
-   "open": 296
+   "open": 304
   },
   {
    "id": "hardware",
    "label": "Electrical, computer & hardware",
-   "open": 205
+   "open": 220
   },
   {
    "id": "software",
    "label": "Software engineering",
-   "open": 665
+   "open": 697
   },
   {
    "id": "data",
    "label": "Data & analytics",
-   "open": 313
+   "open": 323
   },
   {
    "id": "science",
@@ -54,24 +54,24 @@
   {
    "id": "product",
    "label": "Product & design",
-   "open": 71
+   "open": 73
   },
   {
    "id": "engineering",
    "label": "Mechanical, civil & industrial",
-   "open": 572
+   "open": 586
   }
  ],
  "run": {
-  "boards_ok": 2999,
-  "boards_failed": 139,
-  "postings_seen": 47424,
-  "new": 315,
-  "closed": 783,
+  "boards_ok": 3001,
+  "boards_failed": 137,
+  "postings_seen": 47850,
+  "new": 843,
+  "closed": 437,
   "dropped_by_reason": {
-   "location": 11496,
-   "seniority": 20883,
-   "experience": 1231,
+   "location": 11776,
+   "seniority": 20957,
+   "experience": 1251,
    "excluded": 207
   },
   "errors": [
@@ -88,13 +88,13 @@
    "greenhouse/udemy: GET https://boards-api.greenhouse.io/v1/boards/udemy/jobs -> 404",
    "lever/fresha: GET https://api.lever.co/v0/postings/fresha -> 404",
    "workday/target: POST https://target.wd5.myworkdayjobs.com/wday/cxs/target/TargetCareers/jobs failed after 4 attempts: POST https://target.wd5.myworkdayjobs.com/wday/cxs/target/TargetCareers/jobs -> 429",
-   "workday/cisco: POST https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs failed after 4 attempts: POST https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs -> 429",
-   "workday/mastercard: POST https://mastercard.wd1.myworkdayjobs.com/wday/cxs/mastercard/Campus/jobs failed after 4 attempts: POST https://mastercard.wd1.myworkdayjobs.com/wday/cxs/mastercard/Campus/jobs -> 429",
    "workday/paypal: POST https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs failed after 4 attempts: POST https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs -> 429",
    "workday/pwc: POST https://pwc.wd3.myworkdayjobs.com/wday/cxs/pwc/Global_Experienced_Careers/jobs failed after 4 attempts: POST https://pwc.wd3.myworkdayjobs.com/wday/cxs/pwc/Global_Experienced_Careers/jobs -> 429",
    "workday/vanguard: POST https://vanguard.wd5.myworkdayjobs.com/wday/cxs/vanguard/Vanguard_External/jobs failed after 4 attempts: POST https://vanguard.wd5.myworkdayjobs.com/wday/cxs/vanguard/Vanguard_External/jobs -> 429",
    "workday/allstate: POST https://allstate.wd5.myworkdayjobs.com/wday/cxs/allstate/Allstate_Careers/jobs failed after 4 attempts: POST https://allstate.wd5.myworkdayjobs.com/wday/cxs/allstate/Allstate_Careers/jobs -> 429",
-   "workday/travelers: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs failed after 4 attempts: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs -> 429"
+   "workday/travelers: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs failed after 4 attempts: POST https://travelers.wd5.myworkdayjobs.com/wday/cxs/travelers/External/jobs -> 429",
+   "workday/cigna: POST https://cigna.wd5.myworkdayjobs.com/wday/cxs/cigna/CignaCareers/jobs failed after 4 attempts: POST https://cigna.wd5.myworkdayjobs.com/wday/cxs/cigna/CignaCareers/jobs -> 429",
+   "workday/pfizer: POST https://pfizer.wd1.myworkdayjobs.com/wday/cxs/pfizer/PfizerCareers/jobs failed after 4 attempts: POST https://pfizer.wd1.myworkdayjobs.com/wday/cxs/pfizer/PfizerCareers/jobs -> 429"
   ]
  }
 }
